@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { POSTS, PROJECTS, SITE_METADATA } from '../data/siteData';
-import { HeroMotion } from '../components/HeroMotion';
+import { DawnSky, HeroMotion } from '../components/HeroMotion';
+import { MotionToggle } from '../components/motion';
 import { FlowParticles } from '../components/FlowParticles';
 import { FLOWS } from '../data/flows';
 import { GitHubPulse } from '../components/GitHubPulse';
 import { useLang, Language, Localized } from '../i18n';
-import { CountUp, MorphLink, useStory } from '../components/story';
+import { CountUp, holds, MorphLink, useStory } from '../components/story';
 
 type Atmosphere = 'morning' | 'afternoon' | 'night';
 
@@ -42,14 +43,26 @@ interface Stat {
   label: Localized;
 }
 
-const RAG_STATS: Stat[] = [
-  { value: 3000, label: { en: 'multi-hop questions', vi: 'câu hỏi multi-hop' } },
-  { pre: '~', value: 35, post: '%', label: { en: 'fewer API calls', vi: 'ít lượt gọi API hơn' } },
-  { from: 83.2, value: 92.2, decimals: 1, post: '%', label: { en: 'of Always-LLM F1 kept', vi: 'F1 của Always-LLM được giữ lại' } }
-];
-
-const PAPERS: { badge: Localized; green?: boolean; role: Localized; title: string; text: Localized; stats: Stat[]; links: { to: string; label: Localized; primary?: boolean; file?: boolean }[] }[] = [
+/** slug = the project page, and the diagram in data/flows.ts */
+const PAPERS: { slug: string; badge: Localized; green?: boolean; role: Localized; title: string; text: Localized; stats: Stat[]; links: { to: string; label: Localized; primary?: boolean; file?: boolean }[] }[] = [
   {
+    slug: 'conflict-aware-rag-routing',
+    badge: { en: "PUBLISHED IN IEEE XPLORE · IEEE IS'26", vi: "ĐÃ XUẤT BẢN TRÊN IEEE XPLORE · IEEE IS'26" },
+    role: { en: "IEEE IS'26 · FIRST AUTHOR · CONFLICT-AWARE RAG ROUTING", vi: "IEEE IS'26 · TÁC GIẢ CHÍNH · CONFLICT-AWARE RAG ROUTING" },
+    title: 'Conflict-Aware RAG Routing: Balancing Cost and Accuracy via Context Contradiction',
+    text: {
+      en: 'First-author paper presented at IEEE IS\'26 (The 13th IEEE International Conference on Intelligent Systems) and published in IEEE Xplore. Evaluated across 3,000 multi-hop questions (MuSiQue, HotpotQA, 2Wiki), the hybrid router saves ~35% of API calls while retaining 83.2%–92.2% of Always-LLM F1, and, in an exploratory high-RRF/high-conflict subgroup, gains +14.35 F1 over RRF on HotpotQA.',
+      vi: 'Bài báo khoa học (tác giả chính) trình bày tại IEEE IS\'26 (The 13th IEEE International Conference on Intelligent Systems) và đã xuất bản trên IEEE Xplore. Đánh giá trên 3,000 câu hỏi multi-hop (MuSiQue, HotpotQA, 2Wiki), bộ định tuyến hybrid tiết kiệm ~35% chi phí gọi API trong khi giữ lại 83.2%–92.2% F1 của Always-LLM, và trong phân tích khám phá ở nhóm con RRF cao nhưng mâu thuẫn cao, tăng +14.35 F1 so với RRF trên HotpotQA.'
+    },
+    stats: [
+      { value: 3000, label: { en: 'multi-hop questions', vi: 'câu hỏi multi-hop' } },
+      { pre: '~', value: 35, post: '%', label: { en: 'fewer API calls', vi: 'ít lượt gọi API hơn' } },
+      { from: 83.2, value: 92.2, decimals: 1, post: '%', label: { en: 'of Always-LLM F1 kept', vi: 'F1 của Always-LLM được giữ lại' } }
+    ],
+    links: [{ to: '/projects/conflict-aware-rag-routing', label: { en: "VIEW FULL IEEE IS'26 RESEARCH CASE STUDY →", vi: "XEM CHI TIẾT CÔNG BỐ KHOA HỌC IEEE IS'26 →" }, primary: true }]
+  },
+  {
+    slug: 'finstar-data',
     badge: { en: 'IEEE COMNETSAT 2026 ACCEPTED', vi: 'IEEE COMNETSAT 2026 · ĐÃ CHẤP NHẬN' },
     role: { en: 'CO-FIRST AUTHOR · FINSTAR GRADUATION CAPSTONE', vi: 'ĐỒNG TÁC GIẢ CHÍNH · ĐỒ ÁN TỐT NGHIỆP FINSTAR' },
     title: 'FinSTAR-Data: An Auditable, Leakage-Resistant Multimodal Data Engineering Pipeline for Quantitative Finance in Emerging Markets',
@@ -69,6 +82,7 @@ const PAPERS: { badge: Localized; green?: boolean; role: Localized; title: strin
     ]
   },
   {
+    slug: 'probabilistic-stock-breakout-vietnam',
     badge: { en: 'ICITDA 2026 ACCEPTED', vi: 'ICITDA 2026 · ĐÃ CHẤP NHẬN' },
     green: true,
     role: { en: 'CO-AUTHOR · QUANTITATIVE ML & FINANCE (ARCHIVE MANUSCRIPT)', vi: 'ĐỒNG TÁC GIẢ · ML ĐỊNH LƯỢNG & TÀI CHÍNH (BẢN LƯU TRỮ)' },
@@ -107,6 +121,65 @@ const Stats: React.FC<{ stats: Stat[] }> = ({ stats }) => {
         </div>
       ))}
     </dl>
+  );
+};
+
+/** The three papers scroll by on the right; the diagram of the one in the middle of the screen stays pinned on the left. */
+const Research: React.FC = () => {
+  const { t } = useLang();
+  const [active, setActive] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver(
+      (entries) => entries.forEach((e) => e.isIntersecting && setActive(Number((e.target as HTMLElement).dataset.paper))),
+      { rootMargin: '-50% 0px -50% 0px' } // only the line across the middle of the screen counts
+    );
+    list.current?.querySelectorAll('article').forEach((el) => seen.observe(el));
+    return () => seen.disconnect();
+  }, []);
+  const flow = FLOWS[PAPERS[active].slug];
+
+  return (
+    <section className="research" aria-label={t({ en: 'Accepted papers', vi: 'Các bài báo được chấp nhận' })}>
+      <figure className="case-flow research-stage">
+        <div className="research-art">
+          <FlowParticles key={PAPERS[active].slug} flow={flow} timed />
+          <MotionToggle />
+        </div>
+        <figcaption>
+          <b>
+            {t({ en: 'HOW IT WORKS', vi: 'CÁCH HOẠT ĐỘNG' })} · {active + 1} / {PAPERS.length}
+          </b>
+          {t(flow.caption)}
+        </figcaption>
+      </figure>
+      <div className="research-papers" ref={list}>
+        {PAPERS.map((paper, i) => (
+          <article key={paper.slug} data-paper={i} className={`paper-card${i === active ? ' on' : ''}`}>
+            <p className="paper-meta">
+              <span className={`paper-badge${paper.green ? ' green' : ''}`}>{t(paper.badge)}</span>
+              {t(paper.role)}
+            </p>
+            <h3>{paper.title}</h3>
+            <Stats stats={paper.stats} />
+            <p>{t(paper.text)}</p>
+            <div className="project-actions">
+              {paper.links.map((link) =>
+                link.file ? (
+                  <a key={link.to} href={link.to} target="_blank" rel="noopener noreferrer" className="project-action-btn secondary">
+                    {t(link.label)}
+                  </a>
+                ) : (
+                  <MorphLink key={link.to} to={link.to} className={`project-action-btn ${link.primary ? 'primary' : 'secondary'}`}>
+                    {t(link.label)}
+                  </MorphLink>
+                )
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 };
 
@@ -287,8 +360,6 @@ export const HomePage: React.FC = () => {
     }, {} as Record<string, typeof POSTS>);
   }, [filteredPosts, isShortened]);
 
-  const featuredPost = POSTS[0];
-
   const handleSurpriseMe = () => {
     const randomIndex = Math.floor(Math.random() * POSTS.length);
     navigate(`/blog/${POSTS[randomIndex].slug}`);
@@ -447,6 +518,7 @@ export const HomePage: React.FC = () => {
       <div className="story-sky" aria-hidden="true">
         <div className="story-view">
         <div className="story-night" />
+        <div className="story-violet" />
         <div className="story-dawn-glow" />
         <div className="story-rail">
           <time className="story-clock">{NIGHT_BEGINS}</time>
@@ -470,81 +542,36 @@ export const HomePage: React.FC = () => {
         <em>{t({ en: 'accepted.', vi: 'được chấp nhận.' })}</em>
       </ChapterHead>
 
-      {/* FEATURED NOTE / PUBLICATION */}
-      {featuredPost && (
-        <section className="featured-note">
-          <div className="featured-art">
-            <FlowParticles flow={FLOWS['conflict-aware-rag-routing']} />
+      <Research />
+
+      {/* FEATURED PROJECTS: a row that the page scroll moves sideways while it is pinned (v2.css, useStory) */}
+      <div className="built-hold">
+        <section className="built" aria-label={t({ en: 'Selected projects', vi: 'Dự án nổi bật' })}>
+          <ChapterHead chapter="built">
+            {t({ en: 'Things made with ', vi: 'Những sản phẩm làm bằng ' })}
+            <em>{t({ en: 'intention.', vi: 'cả tâm huyết.' })}</em>
+          </ChapterHead>
+          <div className="built-track">
+            {FEATURED_PROJECTS.map((p, i) => (
+              <MorphLink key={p.slug} to={`/projects/${p.slug}`} className="project-card built-card">
+                <div className="project-image">
+                  {/* not lazy: a cover that comes in sideways was sometimes still empty */}
+                  <img src={p.image} alt="" decoding="async" />
+                </div>
+                <span>
+                  0{i + 1} / 0{FEATURED_PROJECTS.length}
+                </span>
+                <h3>{t(p.name)}</h3>
+                <p>{t(p.type)}</p>
+              </MorphLink>
+            ))}
+            <Link to="/projects" className="built-card built-all">
+              <b>{PROJECTS.length}</b>
+              <span>{t({ en: 'ALL PROJECTS →', vi: 'TẤT CẢ DỰ ÁN →' })}</span>
+            </Link>
           </div>
-          <article>
-            <p className="eyebrow">
-              <i /> {t({ en: "PUBLISHED IN IEEE XPLORE · IEEE IS'26", vi: "ĐÃ XUẤT BẢN TRÊN IEEE XPLORE · IEEE IS'26" })}
-            </p>
-            <span className="featured-meta">
-              {t({ en: "IEEE IS'26 · FIRST AUTHOR · CONFLICT-AWARE RAG ROUTING", vi: "IEEE IS'26 · TÁC GIẢ CHÍNH · CONFLICT-AWARE RAG ROUTING" })}
-            </span>
-            <h2>
-              Conflict-Aware RAG Routing: Balancing Cost and Accuracy via Context Contradiction
-            </h2>
-            <p>
-              {lang === 'en'
-                ? 'First-author paper presented at IEEE IS\'26 (The 13th IEEE International Conference on Intelligent Systems) and published in IEEE Xplore. Evaluated across 3,000 multi-hop questions (MuSiQue, HotpotQA, 2Wiki), the hybrid router saves ~35% of API calls while retaining 83.2%–92.2% of Always-LLM F1, and, in an exploratory high-RRF/high-conflict subgroup, gains +14.35 F1 over RRF on HotpotQA.'
-                : 'Bài báo khoa học (tác giả chính) trình bày tại IEEE IS\'26 (The 13th IEEE International Conference on Intelligent Systems) và đã xuất bản trên IEEE Xplore. Đánh giá trên 3,000 câu hỏi multi-hop (MuSiQue, HotpotQA, 2Wiki), bộ định tuyến hybrid tiết kiệm ~35% chi phí gọi API trong khi giữ lại 83.2%–92.2% F1 của Always-LLM, và trong phân tích khám phá ở nhóm con RRF cao nhưng mâu thuẫn cao, tăng +14.35 F1 so với RRF trên HotpotQA.'}
-            </p>
-            <Stats stats={RAG_STATS} />
-            <MorphLink to="/projects/conflict-aware-rag-routing">
-              {lang === 'en' ? 'VIEW FULL IEEE IS\'26 RESEARCH CASE STUDY' : 'XEM CHI TIẾT CÔNG BỐ KHOA HỌC IEEE IS\'26'} <b>→</b>
-            </MorphLink>
-          </article>
         </section>
-      )}
-
-      {/* THE TWO OTHER PAPERS */}
-      <section className="paper-grid" aria-label={t({ en: 'More accepted papers', vi: 'Các bài báo được chấp nhận khác' })}>
-        {PAPERS.map((paper) => (
-          <article key={paper.title} className="paper-card">
-            <p className="paper-meta">
-              <span className={`paper-badge${paper.green ? ' green' : ''}`}>{t(paper.badge)}</span>
-              {t(paper.role)}
-            </p>
-            <h3>{paper.title}</h3>
-            <Stats stats={paper.stats} />
-            <p>{t(paper.text)}</p>
-            <div className="project-actions">
-              {paper.links.map((link) =>
-                link.file ? (
-                  <a key={link.to} href={link.to} target="_blank" rel="noopener noreferrer" className="project-action-btn secondary">
-                    {t(link.label)}
-                  </a>
-                ) : (
-                  <Link key={link.to} to={link.to} className={`project-action-btn ${link.primary ? 'primary' : 'secondary'}`}>
-                    {t(link.label)}
-                  </Link>
-                )
-              )}
-            </div>
-          </article>
-        ))}
-      </section>
-
-      {/* FEATURED PROJECTS */}
-      <ChapterHead chapter="built" note={<Link to="/projects">{t({ en: 'ALL PROJECTS →', vi: 'TẤT CẢ DỰ ÁN →' })}</Link>}>
-        {t({ en: 'Things made with ', vi: 'Những sản phẩm làm bằng ' })}
-        <em>{t({ en: 'intention.', vi: 'cả tâm huyết.' })}</em>
-      </ChapterHead>
-      <section className="home-projects" aria-label={t({ en: 'Selected projects', vi: 'Dự án nổi bật' })}>
-        <div className="home-projects-grid">
-          {FEATURED_PROJECTS.map((p) => (
-            <MorphLink key={p.slug} to={`/projects/${p.slug}`} className="project-card">
-              <div className="project-image">
-                <img src={p.image} alt="" loading="lazy" decoding="async" />
-              </div>
-              <h3>{t(p.name)}</h3>
-              <p>{t(p.type)}</p>
-            </MorphLink>
-          ))}
-        </div>
-      </section>
+      </div>
 
       {/* GITHUB ACTIVITY & RESEARCH PULSE */}
       <GitHubPulse
@@ -783,9 +810,16 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
       {/* CAMPFIRE RESEARCH & COLLABORATION SPOTLIGHT */}
-      <section className="story-dawn" data-time={CHAPTERS.hello.time}>
-        <img className="story-dawn-image" src="/images/hero-home.webp" alt="" loading="lazy" decoding="async" />
-        <HeroMotion scene="home-morning" />
+      {/* LAST CHAPTER: the same window, pinned while the scroll turns the night into dawn (v2.css, useStory) */}
+      <div className="dawn-hold">
+      <i className="dawn-mark" data-time={CHAPTERS.hello.time} />
+      <section className="story-dawn">
+        <img className="story-dawn-image night" src="/images/hero-home.webp" alt="" loading="lazy" decoding="async" />
+        <img className="story-dawn-image dawn" src="/images/hero-home.webp" alt="" loading="lazy" decoding="async" />
+        <DawnSky />
+        <div className="story-dawn-sun" />
+        {holds.matches && <HeroMotion scene="home-night" className="rain" />}
+        <HeroMotion scene="home-morning" className="flies" />
         <div className="story-dawn-copy">
           <p className="chapter-stamp">
             {CHAPTERS.hello.n} / {t(CHAPTERS.hello.label)}
@@ -848,6 +882,7 @@ export const HomePage: React.FC = () => {
       </div>
         </div>
       </section>
+      </div>
 
       </div>
     </main>

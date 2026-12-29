@@ -25,7 +25,10 @@ html body {
 .hero .hero-motion {
   transform-origin: 70% 42%; /* the desk and the lamp */
 }
-.hero.hero-photo:before {
+/* a pseudo-element does not get a non-inherited value unless it asks */
+.hero.hero-photo:before,
+.story-dawn::before {
+  --shade: inherit;
   opacity: var(--shade);
 }
 .hero-veil {
@@ -39,10 +42,11 @@ html body {
 .story {
   position: relative;
   z-index: 5;
-  background: var(--bg);
+  /* starts in the hero's colour, then the night */
+  background: linear-gradient(#151311, #070b18 220px) #070b18;
 }
 /* Same condition as `holds` in story.tsx. Phones and reduced motion get the plain page. */
-@media (min-width: 900px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 900px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
   .hero-hold {
     height: 260vh; /* 100 the hero + 60 pinned + 100 while the story covers it */
   }
@@ -82,18 +86,54 @@ html body {
   height: 100vh;
 }
 .story-night,
+.story-violet,
 .story-dawn-glow {
   position: absolute;
   inset: 0;
 }
+/* Three skies on top of each other; the scroll fades the next one in (useStory) */
 .story-night {
-  background:
-    radial-gradient(ellipse 70% 55% at 85% 0%, rgba(70, 110, 160, 0.2), transparent 70%),
-    radial-gradient(ellipse 50% 45% at 8% 75%, rgba(60, 80, 140, 0.1), transparent 70%);
+  background: linear-gradient(180deg, #060a17, #0b1226 55%, #101a33);
+}
+.story-violet {
+  opacity: 0;
+  background: linear-gradient(180deg, #120f2a, #241a3f 55%, #3a2247);
 }
 .story-dawn-glow {
   opacity: 0;
-  background: radial-gradient(ellipse 110% 70% at 50% 108%, rgba(240, 160, 90, 0.34), rgba(214, 110, 80, 0.14) 45%, transparent 72%);
+  background:
+    radial-gradient(ellipse 120% 55% at 50% 112%, rgba(240, 150, 80, 0.5), transparent 70%),
+    linear-gradient(180deg, #221a33, #45263d 50%, #5c2f2b 88%, #8a4a2b);
+}
+/* Stars: six dots repeated at sizes that never line up */
+.story-night::before,
+.story-night::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 12% 22%, rgba(255, 255, 255, 0.9) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 71% 64%, rgba(255, 255, 255, 0.7) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 38% 81%, rgba(200, 220, 255, 0.8) 0 0.8px, transparent 1.4px);
+  background-size: 331px 277px, 467px 389px, 257px 311px;
+}
+.story-night::after {
+  background-image:
+    radial-gradient(circle at 86% 13%, rgba(255, 240, 210, 0.95) 0 1.2px, transparent 1.9px),
+    radial-gradient(circle at 55% 40%, rgba(255, 255, 255, 0.6) 0 0.8px, transparent 1.4px),
+    radial-gradient(circle at 24% 58%, rgba(255, 255, 255, 0.65) 0 0.7px, transparent 1.3px);
+  background-size: 613px 503px, 199px 233px, 389px 421px;
+  animation: star-twinkle 3.6s ease-in-out infinite alternate;
+}
+@keyframes star-twinkle {
+  from {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-night::after {
+    animation: none;
+  }
 }
 
 /* The clock in the left margin */
@@ -174,13 +214,6 @@ html body {
   letter-spacing: 0.06em;
   text-decoration: none;
 }
-.story .featured-note {
-  padding-top: 0;
-}
-.story .home-projects {
-  margin-top: 0;
-}
-
 /* ---------- Papers: one card style, numbers first ---------- */
 .paper-stats {
   display: flex;
@@ -217,21 +250,51 @@ html body {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.paper-grid {
+/* ---------- Research: the diagram stays pinned, the three papers scroll past it ---------- */
+.research {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 24px;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 0 48px;
+  align-items: start;
   max-width: 1000px;
   margin: 0 auto;
   padding: 0 24px;
 }
-.paper-card {
+.research-stage {
+  position: sticky;
+  top: max(96px, calc(50vh - 330px));
+  margin: 0;
+  background: #14100e;
+}
+.research-art {
+  position: relative;
+  height: min(520px, 56vh);
+  background: radial-gradient(circle at 50% 45%, #33231a, #191411 72%);
+}
+.research-stage figcaption {
+  font-size: 14px;
+}
+.research-papers .paper-card {
   display: flex;
   flex-direction: column;
-  padding: 30px 30px 28px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: rgba(52, 42, 32, 0.42);
+  justify-content: center;
+  gap: 18px;
+  min-height: 84vh;
+  padding: 40px 0;
+  opacity: 0.3;
+  transition: opacity 0.35s ease;
+}
+.research-papers .paper-card:first-child {
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+.research-papers .paper-card:last-child {
+  min-height: 66vh;
+}
+/* the paper in the middle of the screen, or the one the keyboard is in */
+.research-papers .paper-card.on,
+.research-papers .paper-card:focus-within {
+  opacity: 1;
 }
 .paper-meta {
   display: flex;
@@ -259,42 +322,129 @@ html body {
 .paper-card h3 {
   margin: 0;
   color: #f1e4d0;
-  font: 400 clamp(20px, 2.1vw, 25px) / 1.22 var(--serif);
+  font: 400 clamp(22px, 2.5vw, 31px) / 1.18 var(--serif);
   letter-spacing: -0.02em;
 }
 .paper-card > p:not(.paper-meta) {
   margin: 0 0 6px;
-  color: var(--muted);
-  font-size: 14px;
+  color: #b9b4ad;
+  font-size: 15px;
   line-height: 1.65;
 }
-.paper-card .project-actions {
-  margin-top: auto !important;
-  padding-top: 16px;
+
+/* ---------- Built: a row of big covers. Pinned, the page scroll moves it sideways; else it is swiped ---------- */
+.built .chapter-head {
+  width: 100%;
+}
+.built-track {
+  display: flex;
+  gap: 28px;
+  margin-top: 34px;
+  padding: 0 max(24px, calc((100vw - 1000px) / 2)) 56px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin; /* a mouse without the pinned version still needs something to drag */
+  scrollbar-color: rgba(239, 205, 161, 0.3) transparent;
+}
+.built-card {
+  flex: none;
+  display: block;
+  width: min(78vw, 720px);
+  color: var(--text);
+  text-decoration: none;
+  scroll-snap-align: center;
+}
+/* midnight.css draws a thin glint across every project picture: on a cover this size it reads as a scratch */
+.built-card .project-image:after {
+  content: none;
+}
+.built-card > span {
+  display: block;
+  margin-top: 18px;
+  color: #bc9367;
+  font: 12px var(--mono);
+  letter-spacing: 0.11em;
+}
+.built-card h3 {
+  margin: 8px 0 4px;
+  font: 400 clamp(22px, 2.4vw, 30px) / 1.15 var(--serif);
+  letter-spacing: -0.02em;
+}
+.built-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+a.built-all {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  width: min(60vw, 320px);
+  padding: 0 36px;
+  border: 1px solid rgba(239, 205, 161, 0.2);
+  border-radius: 14px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.built-all b {
+  color: var(--accent);
+  font: 400 96px / 0.9 var(--serif);
+  letter-spacing: -0.04em;
+}
+.built-all span {
+  margin: 0;
+  color: var(--accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.built-all:hover {
+    border-color: var(--accent);
+    background-color: rgba(230, 155, 75, 0.08);
+  }
+}
+@media (min-width: 900px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  /* .built-hold gets its height from useStory: one screen + the length of the row */
+  .built {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100vh;
+    padding-top: 84px; /* the menu bar */
+    overflow: clip;
+  }
+  .built .chapter-head {
+    padding-top: 0;
+  }
+  .built-track {
+    padding-bottom: 0;
+    overflow: visible;
+    scroll-snap-type: none;
+    will-change: transform;
+  }
+  .built-card {
+    width: calc(min(100vh - 420px, 460px) * 1.6); /* 420 = menu bar, title and the text under a cover */
+  }
 }
 
 /* ---------- Entrances: once, when a block scrolls in (class set by AmbientEffects) ---------- */
-:is(.chapter-head, .paper-card, .story-dawn-copy),
-.home-projects .project-card {
+.chapter-head {
   transition: opacity 0.6s var(--ease-out) var(--reveal-delay, 0s), transform 0.6s var(--ease-out) var(--reveal-delay, 0s);
 }
-html.reveal-ready :is(.chapter-head, .paper-card, .story-dawn-copy):not(.is-revealed) {
+html.reveal-ready .chapter-head:not(.is-revealed) {
   opacity: 0;
   transform: translateY(20px);
 }
-html.reveal-ready .home-projects:not(.is-revealed) .project-card {
-  opacity: 0;
-  transform: translateY(24px);
-}
-/* the gaps get shorter: a wave, not a queue */
-.home-projects .project-card:nth-child(2) {
-  --reveal-delay: 80ms;
-}
-.home-projects .project-card:nth-child(3) {
-  --reveal-delay: 140ms;
-}
 
-/* ---------- Last chapter: the same window at dawn ---------- */
+/* ---------- Last chapter: the same window, where the night turns into dawn ---------- */
+.dawn-hold {
+  position: relative;
+}
+/* reaches the clock's reading line (40% of the screen) when the sun is up */
+.dawn-mark {
+  position: absolute;
+  top: calc(100% - 60vh);
+}
 .story-dawn {
   position: relative;
   isolation: isolate;
@@ -305,6 +455,7 @@ html.reveal-ready .home-projects:not(.is-revealed) .project-card {
   overflow: clip;
 }
 .story-dawn-image,
+.story-dawn-sun,
 .story-dawn .hero-motion {
   position: absolute;
   inset: 0;
@@ -313,40 +464,62 @@ html.reveal-ready .home-projects:not(.is-revealed) .project-card {
   object-fit: cover;
   object-position: 70% center;
 }
-.story-dawn-image {
-  z-index: 0;
-  filter: saturate(1.02) brightness(0.98) sepia(0.16);
+/* Night below, dawn above: useStory fades the upper layers in. Without the pin they are simply there. */
+.story-dawn-image.night {
+  filter: saturate(0.75) brightness(0.68);
 }
-/* the scene fades in out of the page */
-.story-dawn-image,
-.story-dawn::before,
-.story-dawn::after {
-  -webkit-mask-image: linear-gradient(transparent, #000 30%);
-  mask-image: linear-gradient(transparent, #000 30%);
-}
-.story-dawn::before,
-.story-dawn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-}
-.story-dawn::before {
-  background:
-    linear-gradient(90deg, rgba(14, 12, 11, 0.8), rgba(14, 12, 11, 0.52) 44%, rgba(14, 12, 11, 0) 72%),
-    linear-gradient(0deg, var(--bg), transparent 30%);
-}
-/* first light through the window */
-.story-dawn::after {
-  mix-blend-mode: screen;
-  background: radial-gradient(ellipse 46% 62% at 74% 16%, rgba(255, 176, 120, 0.42), rgba(255, 140, 110, 0.14) 55%, transparent 75%);
+.story-dawn-image.dawn {
+  filter: saturate(1.1) brightness(1.14) sepia(0.2);
 }
 .story-dawn .hero-motion {
   z-index: 2;
+  transition: none; /* the scroll sets the opacity */
 }
-.story-dawn .motion-toggle {
-  z-index: 3;
+.story-dawn .hero-motion.rain {
+  opacity: 0;
+}
+.story-dawn .dawn-sky,
+.story-dawn-sun {
+  z-index: 1;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+/* the panes are a rough outline: blurred, the sky reads as light coming through the glass */
+.story-dawn .dawn-sky {
+  filter: blur(10px);
+}
+/* first light through the window */
+.story-dawn-sun {
+  background: radial-gradient(ellipse 46% 62% at 74% 16%, rgba(255, 176, 120, 0.42), rgba(255, 140, 110, 0.14) 55%, transparent 75%);
+}
+.story-dawn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(14, 12, 11, 0.8), rgba(14, 12, 11, 0.52) 44%, rgba(14, 12, 11, 0) 72%),
+    linear-gradient(0deg, #151311, transparent 30%);
+}
+/* the scene comes in out of the page */
+.story-dawn-image,
+.story-dawn-sun,
+.story-dawn .dawn-sky,
+.story-dawn::before {
+  -webkit-mask-image: linear-gradient(transparent, #000 12%);
+  mask-image: linear-gradient(transparent, #000 12%);
+}
+@media (min-width: 900px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
+  .dawn-hold {
+    height: 190vh; /* 100 the scene + 90 of sunrise */
+  }
+  .story-dawn {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    min-height: 0;
+  }
 }
 .story-dawn-copy {
   position: relative;
@@ -416,6 +589,30 @@ html.reveal-ready .home-projects:not(.is-revealed) .project-card {
   }
 }
 
+/* Narrow screens: the diagram is a pinned band on top and the papers pass under it */
+@media (max-width: 899px) {
+  .research {
+    display: block;
+  }
+  .research-stage {
+    top: 84px;
+    z-index: 2;
+  }
+  .research-art {
+    height: 230px;
+  }
+  .research-stage figcaption {
+    display: none;
+  }
+  .research-papers .paper-card,
+  .research-papers .paper-card:first-child,
+  .research-papers .paper-card:last-child {
+    min-height: 0;
+    padding: 40px 0;
+    opacity: 1;
+  }
+}
+
 /* Phones: the picture is a band on top and the text sits below it, as in the hero */
 @media (max-width: 650px) {
   .chapter-head {
@@ -427,14 +624,15 @@ html.reveal-ready .home-projects:not(.is-revealed) .project-card {
     padding: 320px 24px 84px;
   }
   .story-dawn-image,
-  .story-dawn .hero-motion,
-  .story-dawn::after {
+  .story-dawn-sun,
+  .story-dawn .hero-motion {
     bottom: auto;
     height: 360px;
     object-position: 92% center;
   }
   .story-dawn-image,
-  .story-dawn::after {
+  .story-dawn-sun,
+  .story-dawn .dawn-sky {
     -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 62%, transparent);
     mask-image: linear-gradient(transparent, #000 28%, #000 62%, transparent);
   }

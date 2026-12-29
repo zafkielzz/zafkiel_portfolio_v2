@@ -63,7 +63,7 @@ const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 
 /** Dust that gathers into a project's diagram as it scrolls in, then carries signals through its steps. */
-export const FlowParticles: React.FC<{ flow: Flow }> = ({ flow }) => {
+export const FlowParticles: React.FC<{ flow: Flow; /** gather when it appears, for a box that is pinned on screen */ timed?: boolean }> = ({ flow, timed }) => {
   const { t: say } = useLang();
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -134,7 +134,7 @@ export const FlowParticles: React.FC<{ flow: Flow }> = ({ flow }) => {
       ctx.font = `500 ${small ? 10 : 12}px ${getComputedStyle(canvas).getPropertyValue('--mono')}`;
       const { font } = ctx;
       const labels = Object.values(nodes).flatMap((n) => {
-        if (!n.label) return [];
+        if (!n.label || (timed && small)) return []; // a pinned band on a phone: the names would run into each other
         // Next to another place in a narrow box, long lines are broken
         const crowded = tall && Object.values(nodes).some((o) => o !== n && Math.abs(o.along - n.along) < 0.15 && o.x !== n.x);
         const [title, ...rest] = say(n.label).split('\n').map((l) => (crowded ? l.replace(/(.{1,13})(\s+|$)/g, '$1\n').trim().split('\n') : [l]));
@@ -153,7 +153,7 @@ export const FlowParticles: React.FC<{ flow: Flow }> = ({ flow }) => {
       return (t, _step, still) => {
         const top = canvas.getBoundingClientRect().top;
         // 0 when the diagram enters the screen from below, 1 when it is well in view
-        const progress = still ? 1 : clamp((window.innerHeight - top) / (Math.min(window.innerHeight, h) * 0.85));
+        const progress = still ? 1 : timed ? clamp(t / 1.5) : clamp((window.innerHeight - top) / (Math.min(window.innerHeight, h) * 0.85));
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         ctx.clearRect(0, 0, w, h);
         ctx.globalCompositeOperation = 'lighter';
@@ -201,7 +201,7 @@ export const FlowParticles: React.FC<{ flow: Flow }> = ({ flow }) => {
         ctx.globalAlpha = 1;
       };
     },
-    [flow, say]
+    [flow, say, timed]
   );
   useCanvasLoop(ref, setup);
 

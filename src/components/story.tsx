@@ -4,7 +4,7 @@ import { Link, LinkProps, useNavigate } from 'react-router-dom';
 
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 // Same condition as the "hero hold" block in v2.css
-const holds = window.matchMedia('(min-width: 900px) and (min-height: 720px) and (prefers-reduced-motion: no-preference)');
+export const holds = window.matchMedia('(min-width: 900px) and (min-height: 600px) and (prefers-reduced-motion: no-preference)');
 
 const clamp = (n: number) => Math.max(0, Math.min(n, 1));
 // !important: these elements carry entrance animations and !important rules from midnight.css
@@ -35,7 +35,14 @@ export const useStory = (root: RefObject<HTMLElement>) => {
     const fading = [copy, one('.cafe-moods'), one('.hero-scroll')];
     const veil = one('.hero-veil');
     const night = one('.story-night');
-    const dawn = one('.story-dawn-glow');
+    const violet = one('.story-violet');
+    const rose = one('.story-dawn-glow');
+    const built = one('.built-hold');
+    const track = one('.built-track');
+    const sunrise = one('.dawn-hold');
+    const scene = one('.story-dawn');
+    const risen = ['.story-dawn-image.dawn', '.dawn-sky', '.story-dawn-sun', '.hero-motion.flies'].map(one);
+    const words = one('.story-dawn-copy');
     const clock = one('.story-clock');
     const marks = Array.from(main.querySelectorAll<HTMLElement>('.story-rail li'));
     const start = minutes(hold.dataset.time!);
@@ -46,6 +53,10 @@ export const useStory = (root: RefObject<HTMLElement>) => {
     const frame = () => {
       queued = 0;
       const vh = window.innerHeight;
+      // The row of projects is as long as it is: the pinned stretch gets that length. Before any measuring below.
+      const travel = holds.matches && built && track ? Math.max(0, track.scrollWidth - track.clientWidth) : 0;
+      const height = travel ? `${vh + travel}px` : '';
+      if (built && built.style.height !== height) built.style.height = height;
       const top = hold.getBoundingClientRect();
       const span = top.height - 2 * vh; // the pinned stretch before the next chapter starts to cover the hero
       const push = holds.matches && span > 0 ? clamp(-top.top / span) : 0;
@@ -71,8 +82,24 @@ export const useStory = (root: RefObject<HTMLElement>) => {
 
       const rect = story.getBoundingClientRect();
       const told = clamp((vh - rect.top) / rect.height);
-      put(night, 'opacity', String(1 - told));
-      put(dawn, 'opacity', String(clamp((told - 0.4) / 0.6) ** 2));
+      put(night, 'opacity', String(1 - clamp(told / 0.6))); // the stars go out first
+      put(violet, 'opacity', String(clamp((told - 0.12) / 0.4)));
+      put(rose, 'opacity', String(clamp((told - 0.55) / 0.4)));
+
+      if (built && track) put(track, 'transform', travel ? `translateX(${-travel * clamp(-built.getBoundingClientRect().top / travel)}px)` : 'none');
+
+      // Sunrise: rain and night give way to the dawn sky and the fireflies, then the words arrive
+      if (sunrise && scene && holds.matches) {
+        const box = sunrise.getBoundingClientRect();
+        const up = clamp(-box.top / (box.height - vh));
+        risen.forEach((el) => put(el, 'opacity', String(up)));
+        put(scene.querySelector<HTMLElement>('.hero-motion.rain'), 'opacity', String(1 - up));
+        const said = clamp((up - 0.45) / 0.35);
+        scene.style.setProperty('--shade', String(said));
+        put(words, 'opacity', String(said));
+        put(words, 'transform', `translateY(${24 * (1 - said)}px)`);
+        put(words, 'visibility', said ? 'visible' : 'hidden');
+      }
 
       // The clock reads each chapter's time when its heading is at 40% of the screen, and runs evenly in between
       const points = [{ y: top.top, m: start }];
@@ -158,10 +185,9 @@ export const MorphLink: React.FC<LinkProps> = ({ onClick, ...props }) => {
         onClick?.(e);
         if (!document.startViewTransition || reduced.matches || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        e.currentTarget
-          .closest('.project-card, .featured-note')
-          ?.querySelector<HTMLElement>('.project-image, .featured-art')
-          ?.style.setProperty('view-transition-name', 'case-art');
+        // a project card's picture, or the pinned diagram when it shows this paper
+        const card = e.currentTarget.closest('.project-card, .paper-card.on');
+        (card?.closest('.research') ?? card)?.querySelector<HTMLElement>('.project-image, .research-art')?.style.setProperty('view-transition-name', 'case-art');
         document.startViewTransition(() => flushSync(() => navigate(props.to)));
       }}
     />

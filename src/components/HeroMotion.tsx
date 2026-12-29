@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { Draw, glow, MotionToggle, useCanvasLoop } from './motion';
 
 // All positions are pixels of the page's painting (1920 x 824). The canvas has that size and the same
@@ -26,22 +26,22 @@ interface Scene {
 
 const HOME_LIGHTS: Scene['lights'] = [[1663, 362, 330, 0.24, 1.3, 'amber']];
 
+// The panes of the cafe window, as x, y, x, y...
+const HOME_PANES = [
+  [1102, 0, 1248, 0, 1248, 192, 1102, 200],
+  [1102, 212, 1248, 206, 1248, 385, 1190, 440, 1170, 500, 1102, 503],
+  [1276, 0, 1637, 0, 1637, 285, 1590, 320, 1572, 372, 1637, 384, 1637, 520, 1455, 520, 1436, 440, 1500, 345, 1470, 262, 1384, 205, 1345, 172, 1290, 195, 1276, 240],
+  [1664, 0, 1827, 0, 1827, 134, 1664, 146],
+  [1664, 158, 1827, 146, 1827, 345, 1770, 296, 1700, 280, 1690, 245, 1664, 245],
+  [1860, 0, 1920, 0, 1920, 122, 1860, 128],
+  [1860, 140, 1920, 134, 1920, 520, 1860, 520]
+];
+
 // One effect per scene, on top of the breathing lights
 const SCENES = {
   'home-morning': { lights: HOME_LIGHTS, swirl: [1663, 362] },
   'home-afternoon': { lights: HOME_LIGHTS },
-  'home-night': {
-    lights: HOME_LIGHTS,
-    rain: [
-      [1102, 0, 1248, 0, 1248, 192, 1102, 200],
-      [1102, 212, 1248, 206, 1248, 385, 1190, 440, 1170, 500, 1102, 503],
-      [1276, 0, 1637, 0, 1637, 285, 1590, 320, 1572, 372, 1637, 384, 1637, 520, 1455, 520, 1436, 440, 1500, 345, 1470, 262, 1384, 205, 1345, 172, 1290, 195, 1276, 240],
-      [1664, 0, 1827, 0, 1827, 134, 1664, 146],
-      [1664, 158, 1827, 146, 1827, 345, 1770, 296, 1700, 280, 1690, 245, 1664, 245],
-      [1860, 0, 1920, 0, 1920, 122, 1860, 128],
-      [1860, 140, 1920, 134, 1920, 520, 1860, 520]
-    ]
-  },
+  'home-night': { lights: HOME_LIGHTS, rain: HOME_PANES },
   projects: {
     lights: [[1600, 50, 420, 0.2, 0.7, 'amber']],
     shafts: [[1330, 250, 930, 660, 150], [1790, 250, 1430, 790, 190]]
@@ -67,6 +67,16 @@ const SCENES = {
 
 const many = <T,>(count: number, make: () => T) => Array.from({ length: count }, make);
 
+const outline = (shapes: number[][]) => {
+  const path = new Path2D();
+  shapes.forEach((p) => {
+    path.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) path.lineTo(p[i], p[i + 1]);
+    path.closePath();
+  });
+  return path;
+};
+
 const paint = (scene: Scene, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): Draw => {
   const tints: Record<Tint, HTMLCanvasElement> = {
     amber: glow('255, 190, 105'),
@@ -77,12 +87,7 @@ const paint = (scene: Scene, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasEl
     ctx.drawImage(tints[tint], x - size / 2, y - size / 2, size, size);
   };
 
-  const panes = new Path2D();
-  scene.rain?.forEach((p) => {
-    panes.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) panes.lineTo(p[i], p[i + 1]);
-    panes.closePath();
-  });
+  const panes = outline(scene.rain ?? []);
   const left = Math.min(...(scene.rain ?? []).flatMap((p) => p.filter((_, i) => i % 2 === 0)));
   const drops = many(scene.rain ? 130 : 0, () => ({ x: left + Math.random() * (WIDTH - left), y: Math.random() * 560, speed: 420 + Math.random() * 380 }));
 
@@ -221,13 +226,29 @@ window.addEventListener(
 );
 
 /** Brings a page's painting to life. Put it right after the picture. */
-export const HeroMotion: React.FC<{ scene: keyof typeof SCENES }> = ({ scene }) => {
+export const HeroMotion: React.FC<{ scene: keyof typeof SCENES; className?: string }> = ({ scene, className = '' }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useCanvasLoop(ref, useCallback((canvas, ctx) => paint(SCENES[scene], ctx, canvas), [scene]));
   return (
     <>
-      <canvas ref={ref} width={WIDTH} height={HEIGHT} className="hero-motion" aria-hidden="true" />
+      <canvas ref={ref} width={WIDTH} height={HEIGHT} className={`hero-motion ${className}`} aria-hidden="true" />
       <MotionToggle />
     </>
   );
+};
+
+/** A sunrise sky in the panes of the cafe window. Lies on the night painting (blend: screen) and is faded in by the scroll. */
+export const DawnSky: React.FC = () => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = ref.current?.getContext('2d');
+    if (!ctx) return;
+    const sky = ctx.createLinearGradient(0, 0, 0, 520);
+    sky.addColorStop(0, '#565c9c');
+    sky.addColorStop(0.55, '#d67f88');
+    sky.addColorStop(1, '#ffc078');
+    ctx.fillStyle = sky;
+    ctx.fill(outline(HOME_PANES));
+  }, []);
+  return <canvas ref={ref} width={WIDTH} height={HEIGHT} className="hero-motion dawn-sky" aria-hidden="true" />;
 };
