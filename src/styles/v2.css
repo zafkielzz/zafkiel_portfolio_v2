@@ -332,35 +332,30 @@ html body {
   line-height: 1.65;
 }
 
-/* ---------- Built: a row of big covers. Pinned, the page scroll moves it sideways; else it is swiped ---------- */
-.built .chapter-head {
-  width: 100%;
-}
-.built-track {
-  display: flex;
+/* ---------- Built: cards one under the other. Pinned, each card stays and the next one slides over it ---------- */
+.built-list {
+  display: grid;
   gap: 28px;
-  margin-top: 34px;
-  padding: 0 max(24px, calc((100vw - 1000px) / 2)) 56px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin; /* a mouse without the pinned version still needs something to drag */
-  scrollbar-color: rgba(239, 205, 161, 0.3) transparent;
+  width: min(952px, 100% - 48px);
+  margin: 34px auto 0;
 }
+/* cover and text side by side: the two columns are .project-card's own (midnight.css) */
 .built-card {
-  flex: none;
-  display: block;
-  width: min(78vw, 720px);
+  align-items: center;
+  padding: 20px;
+  border: 1px solid rgba(239, 205, 161, 0.2);
+  border-radius: 14px;
+  background: #14100e; /* solid: it hides the card it slides over */
   color: var(--text);
   text-decoration: none;
-  scroll-snap-align: center;
 }
 /* midnight.css draws a thin glint across every project picture: on a cover this size it reads as a scratch */
 .built-card .project-image:after {
   content: none;
 }
-.built-card > span {
+.built-card span,
+.built-all span {
   display: block;
-  margin-top: 18px;
   color: #bc9367;
   font: 12px var(--mono);
   letter-spacing: 0.11em;
@@ -375,55 +370,45 @@ html body {
   color: var(--muted);
   font-size: 14px;
 }
-a.built-all {
+.built-all {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  width: min(60vw, 320px);
-  padding: 0 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: min(952px, 100% - 48px);
+  margin: 28px auto 56px;
+  padding: 22px 36px;
   border: 1px solid rgba(239, 205, 161, 0.2);
   border-radius: 14px;
+  text-decoration: none;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 .built-all b {
   color: var(--accent);
-  font: 400 96px / 0.9 var(--serif);
+  font: 400 72px / 0.9 var(--serif);
   letter-spacing: -0.04em;
 }
 .built-all span {
-  margin: 0;
   color: var(--accent);
 }
 @media (hover: hover) and (pointer: fine) {
-  a.built-all:hover {
+  .built-all:hover {
     border-color: var(--accent);
     background-color: rgba(230, 155, 75, 0.08);
   }
 }
 @media (min-width: 900px) and (min-height: 600px) and (prefers-reduced-motion: no-preference) {
-  /* .built-hold gets its height from useStory: one screen + the length of the row */
-  .built {
-    position: sticky;
-    top: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    height: 100vh;
-    padding-top: 84px; /* the menu bar */
-    overflow: clip;
-  }
-  .built .chapter-head {
-    padding-top: 0;
-  }
-  .built-track {
-    padding-bottom: 0;
-    overflow: visible;
-    scroll-snap-type: none;
-    will-change: transform;
-  }
+  /* each card stops a little lower, so the edges of the ones under it stay in view */
   .built-card {
-    width: calc(min(100vh - 420px, 460px) * 1.6); /* 420 = menu bar, title and the text under a cover */
+    position: sticky;
+    top: 108px;
+    box-shadow: 0 -16px 36px rgba(0, 0, 0, 0.3);
+  }
+  .built-card:nth-child(2) {
+    top: 122px;
+  }
+  .built-card:nth-child(3) {
+    top: 136px;
   }
 }
 

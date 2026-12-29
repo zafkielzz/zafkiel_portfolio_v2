@@ -544,34 +544,34 @@ export const HomePage: React.FC = () => {
 
       <Research />
 
-      {/* FEATURED PROJECTS: a row that the page scroll moves sideways while it is pinned (v2.css, useStory) */}
-      <div className="built-hold">
-        <section className="built" aria-label={t({ en: 'Selected projects', vi: 'Dự án nổi bật' })}>
-          <ChapterHead chapter="built">
-            {t({ en: 'Things made with ', vi: 'Những sản phẩm làm bằng ' })}
-            <em>{t({ en: 'intention.', vi: 'cả tâm huyết.' })}</em>
-          </ChapterHead>
-          <div className="built-track">
-            {FEATURED_PROJECTS.map((p, i) => (
-              <MorphLink key={p.slug} to={`/projects/${p.slug}`} className="project-card built-card">
-                <div className="project-image">
-                  {/* not lazy: a cover that comes in sideways was sometimes still empty */}
-                  <img src={p.image} alt="" decoding="async" />
-                </div>
+      {/* FEATURED PROJECTS: cards one under the other; pinned, the next card slides over the one before (v2.css) */}
+      <section className="built" aria-label={t({ en: 'Selected projects', vi: 'Dự án nổi bật' })}>
+        <ChapterHead chapter="built">
+          {t({ en: 'Things made with ', vi: 'Những sản phẩm làm bằng ' })}
+          <em>{t({ en: 'intention.', vi: 'cả tâm huyết.' })}</em>
+        </ChapterHead>
+        <div className="built-list">
+          {FEATURED_PROJECTS.map((p, i) => (
+            <MorphLink key={p.slug} to={`/projects/${p.slug}`} className="project-card built-card">
+              <div className="project-image">
+                <img src={p.image} alt="" loading="lazy" decoding="async" />
+              </div>
+              <div>
                 <span>
                   0{i + 1} / 0{FEATURED_PROJECTS.length}
                 </span>
                 <h3>{t(p.name)}</h3>
                 <p>{t(p.type)}</p>
-              </MorphLink>
-            ))}
-            <Link to="/projects" className="built-card built-all">
-              <b>{PROJECTS.length}</b>
-              <span>{t({ en: 'ALL PROJECTS →', vi: 'TẤT CẢ DỰ ÁN →' })}</span>
-            </Link>
-          </div>
-        </section>
-      </div>
+              </div>
+            </MorphLink>
+          ))}
+        </div>
+        {/* outside the list: inside it, this row would pass under the last pinned card */}
+        <Link to="/projects" className="built-all">
+          <b>{PROJECTS.length}</b>
+          <span>{t({ en: 'ALL PROJECTS →', vi: 'TẤT CẢ DỰ ÁN →' })}</span>
+        </Link>
+      </section>
 
       {/* GITHUB ACTIVITY & RESEARCH PULSE */}
       <GitHubPulse

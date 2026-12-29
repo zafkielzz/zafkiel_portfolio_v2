@@ -37,8 +37,6 @@ export const useStory = (root: RefObject<HTMLElement>) => {
     const night = one('.story-night');
     const violet = one('.story-violet');
     const rose = one('.story-dawn-glow');
-    const built = one('.built-hold');
-    const track = one('.built-track');
     const sunrise = one('.dawn-hold');
     const scene = one('.story-dawn');
     const risen = ['.story-dawn-image.dawn', '.dawn-sky', '.story-dawn-sun', '.hero-motion.flies'].map(one);
@@ -53,10 +51,6 @@ export const useStory = (root: RefObject<HTMLElement>) => {
     const frame = () => {
       queued = 0;
       const vh = window.innerHeight;
-      // The row of projects is as long as it is: the pinned stretch gets that length. Before any measuring below.
-      const travel = holds.matches && built && track ? Math.max(0, track.scrollWidth - track.clientWidth) : 0;
-      const height = travel ? `${vh + travel}px` : '';
-      if (built && built.style.height !== height) built.style.height = height;
       const top = hold.getBoundingClientRect();
       const span = top.height - 2 * vh; // the pinned stretch before the next chapter starts to cover the hero
       const push = holds.matches && span > 0 ? clamp(-top.top / span) : 0;
@@ -85,8 +79,6 @@ export const useStory = (root: RefObject<HTMLElement>) => {
       put(night, 'opacity', String(1 - clamp(told / 0.6))); // the stars go out first
       put(violet, 'opacity', String(clamp((told - 0.12) / 0.4)));
       put(rose, 'opacity', String(clamp((told - 0.55) / 0.4)));
-
-      if (built && track) put(track, 'transform', travel ? `translateX(${-travel * clamp(-built.getBoundingClientRect().top / travel)}px)` : 'none');
 
       // Sunrise: rain and night give way to the dawn sky and the fireflies, then the words arrive
       if (sunrise && scene && holds.matches) {
