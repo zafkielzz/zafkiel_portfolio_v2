@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { HeroMotion } from '../components/HeroMotion';
+import { MorphLink } from '../components/story';
 import { PROJECTS } from '../data/siteData';
 import { useLang } from '../i18n';
 
@@ -52,7 +53,7 @@ export const ProjectsPage: React.FC = () => {
           const inDevelopment = proj.year.en.includes('In Development');
           return (
             <article key={proj.slug} className="project-card">
-              <Link
+              <MorphLink
                 className="project-image"
                 style={
                   {
@@ -84,15 +85,15 @@ export const ProjectsPage: React.FC = () => {
                     <span>{firstLetter}</span>
                   </>
                 )}
-              </Link>
+              </MorphLink>
               <div className="project-copy">
                 <div>
                   <h2>{name}</h2>
                   <p>{t(proj.description)}</p>
                   <div className="project-actions">
-                    <Link className="project-action-btn primary" to={`/projects/${proj.slug}`}>
+                    <MorphLink className="project-action-btn primary" to={`/projects/${proj.slug}`}>
                       {t({ en: 'VIEW CASE STUDY', vi: 'XEM CASE STUDY' })} <span>→</span>
-                    </Link>
+                    </MorphLink>
                     {proj.githubUrl && (
                       <a
                         href={proj.githubUrl}

@@ -67,7 +67,7 @@ const SCENES = {
 
 const many = <T,>(count: number, make: () => T) => Array.from({ length: count }, make);
 
-const paint = (scene: Scene, ctx: CanvasRenderingContext2D): Draw => {
+const paint = (scene: Scene, ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement): Draw => {
   const tints: Record<Tint, HTMLCanvasElement> = {
     amber: glow('255, 190, 105'),
     pale: glow('255, 236, 200')
@@ -125,6 +125,7 @@ const paint = (scene: Scene, ctx: CanvasRenderingContext2D): Draw => {
   return (t) => {
     eased.x += (pointer.x - eased.x) * 0.04;
     eased.y += (pointer.y - eased.y) * 0.04;
+    const lift = canvas.getBoundingClientRect().top; // how far the picture has scrolled: near fireflies move more
     ctx.clearRect(0, 0, WIDTH, HEIGHT);
 
     if (drops.length) {
@@ -199,7 +200,7 @@ const paint = (scene: Scene, ctx: CanvasRenderingContext2D): Draw => {
       blob(
         d.tint,
         x + Math.cos(angle) * d.radius * spread - eased.x * 130 * d.near,
-        y + Math.sin(angle) * d.radius * d.tilt * spread - eased.y * 90 * d.near - window.scrollY * d.near * 0.5,
+        y + Math.sin(angle) * d.radius * d.tilt * spread - eased.y * 90 * d.near + lift * d.near * 0.5,
         d.size,
         (0.5 + 0.4 * d.near) * (0.6 + 0.4 * Math.sin(t * 1.1 + d.phase))
       );
@@ -222,7 +223,7 @@ window.addEventListener(
 /** Brings a page's painting to life. Put it right after the picture. */
 export const HeroMotion: React.FC<{ scene: keyof typeof SCENES }> = ({ scene }) => {
   const ref = useRef<HTMLCanvasElement>(null);
-  useCanvasLoop(ref, useCallback((_canvas, ctx) => paint(SCENES[scene], ctx), [scene]));
+  useCanvasLoop(ref, useCallback((canvas, ctx) => paint(SCENES[scene], ctx, canvas), [scene]));
   return (
     <>
       <canvas ref={ref} width={WIDTH} height={HEIGHT} className="hero-motion" aria-hidden="true" />

@@ -13,7 +13,7 @@ export const AmbientEffects: React.FC = () => {
     if (saved && ['morning', 'afternoon', 'night'].includes(saved)) {
       document.documentElement.setAttribute('data-atmosphere', saved);
     } else if (!document.documentElement.getAttribute('data-atmosphere')) {
-      document.documentElement.setAttribute('data-atmosphere', 'morning');
+      document.documentElement.setAttribute('data-atmosphere', 'night');
     }
   }, []);
 
@@ -61,7 +61,7 @@ export const AmbientEffects: React.FC = () => {
 
     const targets = Array.from(
       document.querySelectorAll(
-        '.featured-note,.playground,.writing-stats,.history,.reading-index,.about,.glossary-list article,.library-list article,.now-grid section,.article .reaction-bar,.article .related,.article .article-nav,.project-grid,.contact-status,.contact-links>a,.contact-links>button,.contact-foot,.partner-intro,.contact-campfire-banner,.skills-collab-card'
+        '.featured-note,.playground,.writing-stats,.history,.reading-index,.about,.glossary-list article,.library-list article,.now-grid section,.article .reaction-bar,.article .related,.article .article-nav,.project-grid,.contact-status,.contact-links>a,.contact-links>button,.contact-foot,.partner-intro,.contact-campfire-banner,.skills-collab-card,.chapter-head,.paper-card,.home-projects,.story-dawn-copy'
       )
     );
 

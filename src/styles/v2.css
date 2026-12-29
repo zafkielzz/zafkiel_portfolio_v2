@@ -1,0 +1,444 @@
+/* V2: the home page told as one night at the desk, ending at dawn. Loaded after midnight.css.
+   Scroll-driven parts are written by useStory (components/story.tsx). */
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+/* Not inherited: it changes on every scroll frame and only the hero's shade reads it */
+@property --shade {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
+/* ---------- Hero: pinned, pushes in, then the story slides over it ---------- */
+/* midnight.css hides overflow-x on html and on body, which makes body a scroll box and breaks sticky.
+   `clip` cuts the same way without that. */
+html body {
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+.hero.hero-photo {
+  overflow: clip !important;
+}
+.hero.hero-photo .hero-photo-image,
+.hero .hero-motion {
+  transform-origin: 70% 42%; /* the desk and the lamp */
+}
+.hero.hero-photo:before {
+  opacity: var(--shade);
+}
+.hero-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #0d0b0a;
+  opacity: 0;
+  pointer-events: none;
+}
+.story {
+  position: relative;
+  z-index: 5;
+  background: var(--bg);
+}
+/* Same condition as `holds` in story.tsx. Phones and reduced motion get the plain page. */
+@media (min-width: 900px) and (min-height: 720px) and (prefers-reduced-motion: no-preference) {
+  .hero-hold {
+    height: 260vh; /* 100 the hero + 60 pinned + 100 while the story covers it */
+  }
+  .hero-hold > .hero.hero-photo {
+    position: sticky !important;
+    top: 0;
+    height: 100vh !important;
+    min-height: 0 !important;
+  }
+  .hero-hold .hero-photo-image,
+  .hero-hold .hero-motion {
+    will-change: transform;
+  }
+  .story {
+    margin-top: -100vh;
+    border-radius: 26px 26px 0 0;
+    box-shadow: 0 -1px 0 rgba(239, 205, 161, 0.18), 0 -40px 90px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* ---------- The sky behind the chapters: night at the top of the page, dawn at the end ---------- */
+/* .story-sky is as tall as the story, so the screen-high view inside it stops where the story ends */
+.story-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: clip;
+  border-radius: inherit;
+  pointer-events: none;
+  /* no seam where the story meets the hero */
+  -webkit-mask-image: linear-gradient(transparent, #000 180px);
+  mask-image: linear-gradient(transparent, #000 180px);
+}
+.story-view {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.story-night,
+.story-dawn-glow {
+  position: absolute;
+  inset: 0;
+}
+.story-night {
+  background:
+    radial-gradient(ellipse 70% 55% at 85% 0%, rgba(70, 110, 160, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 8% 75%, rgba(60, 80, 140, 0.1), transparent 70%);
+}
+.story-dawn-glow {
+  opacity: 0;
+  background: radial-gradient(ellipse 110% 70% at 50% 108%, rgba(240, 160, 90, 0.34), rgba(214, 110, 80, 0.14) 45%, transparent 72%);
+}
+
+/* The clock in the left margin */
+.story-rail {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: max(20px, calc((100vw - 1000px) / 2 - 196px));
+  transform: translateY(-50%);
+  color: #8a7763;
+  font: 500 11px var(--mono);
+  letter-spacing: 0.12em;
+}
+@media (min-width: 1360px) {
+  .story-rail {
+    display: block;
+  }
+}
+.story-clock {
+  display: block;
+  margin-bottom: 16px;
+  color: var(--accent);
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.story-rail ol {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-rail li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: color 0.25s ease;
+}
+.story-rail li::before {
+  content: "";
+  width: 22px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0.45);
+  transform-origin: left;
+  transition: transform 0.25s var(--ease-out);
+}
+.story-rail li.on {
+  color: #f0dcc0;
+}
+.story-rail li.on::before {
+  transform: none;
+}
+
+/* ---------- Chapter headings (layout from .collections-head) ---------- */
+.chapter-head {
+  max-width: 1000px;
+  margin: 0 auto 36px;
+  padding: 120px 24px 0;
+}
+.chapter-head h2 {
+  font-size: clamp(36px, 5.2vw, 62px);
+  line-height: 0.98;
+}
+.chapter-head time,
+.about > span time,
+.chapter-stamp time {
+  display: block;
+  margin-top: 8px;
+  color: var(--accent);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.08em;
+}
+.chapter-head p a {
+  color: var(--accent);
+  font: 500 12px var(--mono);
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+.story .featured-note {
+  padding-top: 0;
+}
+.story .home-projects {
+  margin-top: 0;
+}
+
+/* ---------- Papers: one card style, numbers first ---------- */
+.paper-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  margin: 22px 0;
+}
+.paper-stats div {
+  display: flex;
+  flex-direction: column-reverse; /* the number above its label */
+  justify-content: flex-end; /* numbers on one line, whatever the label lengths */
+  gap: 5px;
+}
+.paper-stats dd {
+  margin: 0;
+  color: #f3dfc2;
+  font: 400 clamp(26px, 2.6vw, 35px) / 1 var(--serif);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+.paper-stats dt {
+  max-width: 15ch;
+  color: #a8927a;
+  font: 500 11px / 1.4 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.count-final {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.paper-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 24px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.paper-card {
+  display: flex;
+  flex-direction: column;
+  padding: 30px 30px 28px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(52, 42, 32, 0.42);
+}
+.paper-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 14px;
+  color: #a8927a;
+  font: 500 11px / 1.5 var(--mono);
+  letter-spacing: 0.05em;
+}
+.paper-badge {
+  padding: 3px 8px;
+  border: 1px solid rgba(230, 155, 75, 0.45);
+  border-radius: 4px;
+  background: rgba(230, 155, 75, 0.14);
+  color: #f0c78e;
+  font-weight: 600;
+}
+.paper-badge.green {
+  border-color: rgba(74, 222, 128, 0.35);
+  background: rgba(74, 222, 128, 0.12);
+  color: #86efac;
+}
+.paper-card h3 {
+  margin: 0;
+  color: #f1e4d0;
+  font: 400 clamp(20px, 2.1vw, 25px) / 1.22 var(--serif);
+  letter-spacing: -0.02em;
+}
+.paper-card > p:not(.paper-meta) {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.paper-card .project-actions {
+  margin-top: auto !important;
+  padding-top: 16px;
+}
+
+/* ---------- Entrances: once, when a block scrolls in (class set by AmbientEffects) ---------- */
+:is(.chapter-head, .paper-card, .story-dawn-copy),
+.home-projects .project-card {
+  transition: opacity 0.6s var(--ease-out) var(--reveal-delay, 0s), transform 0.6s var(--ease-out) var(--reveal-delay, 0s);
+}
+html.reveal-ready :is(.chapter-head, .paper-card, .story-dawn-copy):not(.is-revealed) {
+  opacity: 0;
+  transform: translateY(20px);
+}
+html.reveal-ready .home-projects:not(.is-revealed) .project-card {
+  opacity: 0;
+  transform: translateY(24px);
+}
+/* the gaps get shorter: a wave, not a queue */
+.home-projects .project-card:nth-child(2) {
+  --reveal-delay: 80ms;
+}
+.home-projects .project-card:nth-child(3) {
+  --reveal-delay: 140ms;
+}
+
+/* ---------- Last chapter: the same window at dawn ---------- */
+.story-dawn {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: min(860px, 100vh);
+  padding: 170px max(24px, calc((100vw - 1000px) / 2)) 110px;
+  overflow: clip;
+}
+.story-dawn-image,
+.story-dawn .hero-motion {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% center;
+}
+.story-dawn-image {
+  z-index: 0;
+  filter: saturate(1.02) brightness(0.98) sepia(0.16);
+}
+/* the scene fades in out of the page */
+.story-dawn-image,
+.story-dawn::before,
+.story-dawn::after {
+  -webkit-mask-image: linear-gradient(transparent, #000 30%);
+  mask-image: linear-gradient(transparent, #000 30%);
+}
+.story-dawn::before,
+.story-dawn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.story-dawn::before {
+  background:
+    linear-gradient(90deg, rgba(14, 12, 11, 0.8), rgba(14, 12, 11, 0.52) 44%, rgba(14, 12, 11, 0) 72%),
+    linear-gradient(0deg, var(--bg), transparent 30%);
+}
+/* first light through the window */
+.story-dawn::after {
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse 46% 62% at 74% 16%, rgba(255, 176, 120, 0.42), rgba(255, 140, 110, 0.14) 55%, transparent 75%);
+}
+.story-dawn .hero-motion {
+  z-index: 2;
+}
+.story-dawn .motion-toggle {
+  z-index: 3;
+}
+.story-dawn-copy {
+  position: relative;
+  z-index: 3;
+  max-width: 540px;
+}
+.chapter-stamp {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0 0 22px;
+  color: #bc9367;
+  font: 12px var(--mono);
+  letter-spacing: 0.11em;
+}
+.chapter-stamp time {
+  margin: 0;
+}
+/* the collaboration block sits on the painting: no card, and the scene brings it in */
+.story-dawn .partner-intro {
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.story-dawn .partner-intro:before {
+  display: none;
+}
+.story-dawn .partner-intro-aside {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  margin-bottom: 26px;
+  text-align: left;
+}
+.story-dawn .fire-gif-frame {
+  width: 72px;
+  height: 72px;
+}
+
+/* ---------- Page change: a card's picture grows into the project page's diagram frame (MorphLink) ---------- */
+.case-flow-art {
+  view-transition-name: case-art;
+}
+::view-transition-group(case-art) {
+  overflow: clip;
+  border-radius: 14px;
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease-in-out);
+}
+::view-transition-old(case-art),
+::view-transition-new(case-art) {
+  height: 100%;
+  object-fit: cover;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Phones: the picture is a band on top and the text sits below it, as in the hero */
+@media (max-width: 650px) {
+  .chapter-head {
+    padding-top: 84px;
+  }
+  .story-dawn {
+    display: block;
+    min-height: 0;
+    padding: 320px 24px 84px;
+  }
+  .story-dawn-image,
+  .story-dawn .hero-motion,
+  .story-dawn::after {
+    bottom: auto;
+    height: 360px;
+    object-position: 92% center;
+  }
+  .story-dawn-image,
+  .story-dawn::after {
+    -webkit-mask-image: linear-gradient(transparent, #000 28%, #000 62%, transparent);
+    mask-image: linear-gradient(transparent, #000 28%, #000 62%, transparent);
+  }
+  .story-dawn::before {
+    display: none;
+  }
+}

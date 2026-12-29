@@ -6,6 +6,7 @@ import { FlowParticles } from '../components/FlowParticles';
 import { FLOWS } from '../data/flows';
 import { GitHubPulse } from '../components/GitHubPulse';
 import { useLang, Language, Localized } from '../i18n';
+import { CountUp, MorphLink, useStory } from '../components/story';
 
 type Atmosphere = 'morning' | 'afternoon' | 'night';
 
@@ -21,8 +22,111 @@ const FEATURED_PROJECTS = ['stock-multitask-transformer', 'vietsign-edge-ai', 'o
 
 const LATEST_POSTS = 5;
 
+// The home page is one night at the desk: every chapter has its hour, the last one is dawn
+const NIGHT_BEGINS = '23:40';
+const CHAPTERS = {
+  research: { n: '01', time: '00:50', label: { en: 'RESEARCH', vi: 'NGHIÊN CỨU' } },
+  built: { n: '02', time: '02:20', label: { en: 'BUILT', vi: 'DỰ ÁN' } },
+  notes: { n: '03', time: '03:50', label: { en: 'NOTES', vi: 'BÀI VIẾT' } },
+  about: { n: '04', time: '05:10', label: { en: 'ABOUT', vi: 'GIỚI THIỆU' } },
+  hello: { n: '05', time: '06:00', label: { en: 'HELLO', vi: 'KẾT NỐI' } }
+} satisfies Record<string, { n: string; time: string; label: Localized }>;
+
+interface Stat {
+  /** first number of a range, shown as "from–value" */
+  from?: number;
+  value: number;
+  decimals?: number;
+  pre?: string;
+  post?: string;
+  label: Localized;
+}
+
+const RAG_STATS: Stat[] = [
+  { value: 3000, label: { en: 'multi-hop questions', vi: 'câu hỏi multi-hop' } },
+  { pre: '~', value: 35, post: '%', label: { en: 'fewer API calls', vi: 'ít lượt gọi API hơn' } },
+  { from: 83.2, value: 92.2, decimals: 1, post: '%', label: { en: 'of Always-LLM F1 kept', vi: 'F1 của Always-LLM được giữ lại' } }
+];
+
+const PAPERS: { badge: Localized; green?: boolean; role: Localized; title: string; text: Localized; stats: Stat[]; links: { to: string; label: Localized; primary?: boolean; file?: boolean }[] }[] = [
+  {
+    badge: { en: 'IEEE COMNETSAT 2026 ACCEPTED', vi: 'IEEE COMNETSAT 2026 · ĐÃ CHẤP NHẬN' },
+    role: { en: 'CO-FIRST AUTHOR · FINSTAR GRADUATION CAPSTONE', vi: 'ĐỒNG TÁC GIẢ CHÍNH · ĐỒ ÁN TỐT NGHIỆP FINSTAR' },
+    title: 'FinSTAR-Data: An Auditable, Leakage-Resistant Multimodal Data Engineering Pipeline for Quantitative Finance in Emerging Markets',
+    text: {
+      en: 'Co-first-author paper accepted at IEEE COMNETSAT 2026, written for our FinSTAR graduation capstone: the data pipeline behind FinSTAR’s stock forecasts and verified Vietnamese explanations. It covers 48 Vietnamese equities (2020–2026), reconciles 80,832 OHLCV rows with point-in-time prices, extracts 1,226 scanned quarterly filings with a 3-node VLM cluster, and turns 78,006 news articles into 28,321 train-ready samples.',
+      vi: 'Bài báo (đồng tác giả chính) được chấp nhận tại IEEE COMNETSAT 2026, phục vụ đồ án tốt nghiệp FinSTAR: pipeline dữ liệu đứng sau phần dự báo cổ phiếu và giải thích tiếng Việt có kiểm chứng của FinSTAR. Dữ liệu gồm 48 cổ phiếu Việt Nam (2020–2026), 80.832 dòng OHLCV đối soát kèm giá point-in-time, 1.226 báo cáo quý dạng scan trích xuất bằng cụm VLM 3 node, và 78.006 bài báo biến thành 28.321 mẫu sẵn sàng huấn luyện.'
+    },
+    stats: [
+      { value: 80832, label: { en: 'OHLCV rows reconciled', vi: 'dòng OHLCV đối soát' } },
+      { value: 1226, label: { en: 'scanned filings extracted', vi: 'báo cáo quý scan trích xuất' } },
+      { value: 28321, label: { en: 'train-ready samples', vi: 'mẫu sẵn sàng huấn luyện' } }
+    ],
+    links: [
+      { to: '/projects/finstar-data', label: { en: 'CASE STUDY →', vi: 'XEM CASE STUDY →' }, primary: true },
+      { to: '/projects/stock-multitask-transformer', label: { en: 'FINSTAR CAPSTONE →', vi: 'ĐỒ ÁN FINSTAR →' } },
+      { to: '/comnetsat_2026_finstar_data.pdf', label: { en: 'PDF ↓', vi: 'PDF ↓' }, file: true }
+    ]
+  },
+  {
+    badge: { en: 'ICITDA 2026 ACCEPTED', vi: 'ICITDA 2026 · ĐÃ CHẤP NHẬN' },
+    green: true,
+    role: { en: 'CO-AUTHOR · QUANTITATIVE ML & FINANCE (ARCHIVE MANUSCRIPT)', vi: 'ĐỒNG TÁC GIẢ · ML ĐỊNH LƯỢNG & TÀI CHÍNH (BẢN LƯU TRỮ)' },
+    title: 'Probabilistic Modeling of Stock Breakout Success in the Vietnamese Equity Market',
+    text: {
+      en: 'Co-authored research paper accepted at ICITDA 2026. Modeling consolidation breakouts with LightGBM and Minervini SEPA / VCP features on 255 liquid equities (HOSE/HNX, 2010–2026) under strict causal constraints. Achieved Precision@10 = 90.0% and 72.5% win rate at P > 0.8 on out-of-sample test data.',
+      vi: 'Bài báo khoa học (đồng tác giả) được chấp nhận tại ICITDA 2026. Ứng dụng LightGBM kết hợp bộ đặc trưng SEPA / VCP nén biến động trên 255 cổ phiếu vốn hóa lớn VNINDEX (2010–2026), đạt Precision@10 = 90.0% và Win Rate 72.5% tại ngưỡng xác suất P > 0.8 trên tập out-of-sample.'
+    },
+    stats: [
+      { value: 90, decimals: 1, post: '%', label: { en: 'Precision@10', vi: 'Precision@10' } },
+      { value: 72.5, decimals: 1, post: '%', label: { en: 'win rate at P > 0.8', vi: 'win rate tại P > 0.8' } },
+      { value: 255, label: { en: 'equities, 2010–2026', vi: 'cổ phiếu, 2010–2026' } }
+    ],
+    links: [
+      { to: '/projects/probabilistic-stock-breakout-vietnam', label: { en: 'CASE STUDY →', vi: 'XEM CASE STUDY →' }, primary: true },
+      { to: '/blog/probabilistic-stock-breakout-vietnam', label: { en: 'READ NOTE →', vi: 'ĐỌC BÀI VIẾT →' } },
+      { to: '/icitda_2026_stock_breakout.pdf', label: { en: 'PDF ↓', vi: 'PDF ↓' }, file: true }
+    ]
+  }
+];
+
+const Stats: React.FC<{ stats: Stat[] }> = ({ stats }) => {
+  const { lang, t } = useLang();
+  const locale = lang === 'vi' ? 'vi-VN' : 'en-US';
+  return (
+    <dl className="paper-stats">
+      {stats.map((s) => (
+        <div key={s.label.en}>
+          <dt>{t(s.label)}</dt>
+          <dd>
+            {s.pre}
+            {s.from !== undefined && `${s.from.toLocaleString(locale, { minimumFractionDigits: s.decimals })}–`}
+            <CountUp value={s.value} decimals={s.decimals} locale={locale} />
+            {s.post}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+const ChapterHead: React.FC<{ chapter: keyof typeof CHAPTERS; note?: React.ReactNode; children: React.ReactNode }> = ({ chapter, note, children }) => {
+  const { t } = useLang();
+  const { n, time, label } = CHAPTERS[chapter];
+  return (
+    <header id={chapter} className="collections-head chapter-head" data-time={time}>
+      <span>
+        {n} / {t(label)}
+        <time>{time}</time>
+      </span>
+      <h2>{children}</h2>
+      {note && <p>{note}</p>}
+    </header>
+  );
+};
+
 export const HomePage: React.FC = () => {
-  const [atmosphere, setAtmosphere] = useState<Atmosphere>('morning');
+  const [atmosphere, setAtmosphere] = useState<Atmosphere>('night');
   const { lang, t } = useLang();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('all');
@@ -31,6 +135,8 @@ export const HomePage: React.FC = () => {
   const location = useLocation();
   const [isRevealed, setIsRevealed] = useState(false);
   const [showAllPosts, setShowAllPosts] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useStory(mainRef);
 
   // Controlled game-style entrance reveal
   useEffect(() => {
@@ -71,7 +177,7 @@ export const HomePage: React.FC = () => {
   // Load atmosphere from local storage
   useEffect(() => {
     const saved = localStorage.getItem('cafe-mood') as Atmosphere;
-    const initial = saved && ['morning', 'afternoon', 'night'].includes(saved) ? saved : 'morning';
+    const initial = saved && ['morning', 'afternoon', 'night'].includes(saved) ? saved : 'night';
     setAtmosphere(initial);
     document.documentElement.setAttribute('data-atmosphere', initial);
   }, []);
@@ -191,8 +297,9 @@ export const HomePage: React.FC = () => {
   const totalReadingMinutes = POSTS.reduce((acc, p) => acc + p.readingTime, 0);
 
   return (
-    <main id="index">
-      {/* HERO SECTION */}
+    <main id="index" ref={mainRef}>
+      {/* HERO SECTION: pinned while the picture pushes in, then the first chapter slides over it (v2.css) */}
+      <div className="hero-hold" data-time={NIGHT_BEGINS}>
       <section className={`hero hero-photo mood-${atmosphere}`} data-atmosphere={atmosphere}>
         <img
           alt={t({ en: 'Young woman writing in a cafe by a stained-glass window at night', vi: 'Cô gái ngồi viết trong quán cà phê bên cửa kính màu ban đêm' })}
@@ -236,11 +343,10 @@ export const HomePage: React.FC = () => {
 
         <a
           className={`hero-scroll ${isRevealed ? 'hero-game-revealed' : 'hero-game-hidden'}`}
-          href="#blog"
+          href="#research"
           onClick={(e) => {
             e.preventDefault();
-            window.history.replaceState(null, '', '/#blog');
-            document.getElementById('blog')?.scrollIntoView({ behavior: 'smooth' });
+            document.getElementById('research')?.scrollIntoView({ behavior: 'smooth' });
           }}
         >
           <span>{t({ en: 'SCROLL TO EXPLORE', vi: 'CUỘN ĐỂ KHÁM PHÁ' })}</span>
@@ -333,7 +439,36 @@ export const HomePage: React.FC = () => {
             </a>
           </div>
         </div>
+        <div className="hero-veil" aria-hidden="true" />
       </section>
+      </div>
+
+      <div className="story">
+      <div className="story-sky" aria-hidden="true">
+        <div className="story-view">
+        <div className="story-night" />
+        <div className="story-dawn-glow" />
+        <div className="story-rail">
+          <time className="story-clock">{NIGHT_BEGINS}</time>
+          <ol>
+            {Object.values(CHAPTERS).map((c) => (
+              <li key={c.n}>{t(c.label)}</li>
+            ))}
+          </ol>
+        </div>
+        </div>
+      </div>
+
+      <ChapterHead
+        chapter="research"
+        note={t({
+          en: "IEEE IS'26 as first author, IEEE COMNETSAT 2026 as co-first author, ICITDA 2026 as co-author.",
+          vi: "IEEE IS'26 (tác giả chính), IEEE COMNETSAT 2026 (đồng tác giả chính), ICITDA 2026 (đồng tác giả)."
+        })}
+      >
+        {t({ en: 'Three papers ', vi: 'Ba bài báo ' })}
+        <em>{t({ en: 'accepted.', vi: 'được chấp nhận.' })}</em>
+      </ChapterHead>
 
       {/* FEATURED NOTE / PUBLICATION */}
       {featuredPost && (
@@ -356,225 +491,57 @@ export const HomePage: React.FC = () => {
                 ? 'First-author paper presented at IEEE IS\'26 (The 13th IEEE International Conference on Intelligent Systems) and published in IEEE Xplore. Evaluated across 3,000 multi-hop questions (MuSiQue, HotpotQA, 2Wiki), the hybrid router saves ~35% of API calls while retaining 83.2%–92.2% of Always-LLM F1, and, in an exploratory high-RRF/high-conflict subgroup, gains +14.35 F1 over RRF on HotpotQA.'
                 : 'Bài báo khoa học (tác giả chính) trình bày tại IEEE IS\'26 (The 13th IEEE International Conference on Intelligent Systems) và đã xuất bản trên IEEE Xplore. Đánh giá trên 3,000 câu hỏi multi-hop (MuSiQue, HotpotQA, 2Wiki), bộ định tuyến hybrid tiết kiệm ~35% chi phí gọi API trong khi giữ lại 83.2%–92.2% F1 của Always-LLM, và trong phân tích khám phá ở nhóm con RRF cao nhưng mâu thuẫn cao, tăng +14.35 F1 so với RRF trên HotpotQA.'}
             </p>
-            <Link to="/projects/conflict-aware-rag-routing">
+            <Stats stats={RAG_STATS} />
+            <MorphLink to="/projects/conflict-aware-rag-routing">
               {lang === 'en' ? 'VIEW FULL IEEE IS\'26 RESEARCH CASE STUDY' : 'XEM CHI TIẾT CÔNG BỐ KHOA HỌC IEEE IS\'26'} <b>→</b>
-            </Link>
+            </MorphLink>
           </article>
         </section>
       )}
 
-      {/* SCIENTIFIC HIGHLIGHT: IEEE COMNETSAT 2026, FINSTAR CAPSTONE DATA PAPER */}
-      <section
-        style={{
-          maxWidth: '1000px',
-          margin: '24px auto 0',
-          padding: '0 24px'
-        }}
-        aria-label={t({ en: 'IEEE COMNETSAT 2026 paper for the FinSTAR capstone', vi: 'Bài báo IEEE COMNETSAT 2026 của đồ án FinSTAR' })}
-      >
-        <div
-          style={{
-            background: 'linear-gradient(135deg, rgba(16, 28, 48, 0.88), rgba(11, 18, 32, 0.96))',
-            border: '1px solid rgba(119, 182, 255, 0.35)',
-            borderRadius: '14px',
-            padding: '28px 32px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '24px',
-            flexWrap: 'wrap',
-            position: 'relative',
-            overflow: 'hidden'
-          }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              width: '160px',
-              height: '160px',
-              background: 'radial-gradient(circle at 100% 0%, rgba(119, 182, 255, 0.16), transparent 70%)',
-              pointerEvents: 'none'
-            }}
-          />
-          <div style={{ flex: '1 1 520px', position: 'relative', zIndex: 1 }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  background: 'rgba(119, 182, 255, 0.16)',
-                  color: '#bfdbfe',
-                  border: '1px solid rgba(119, 182, 255, 0.5)',
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  font: '600 12px var(--mono)',
-                  letterSpacing: '0.06em'
-                }}
-              >
-                {t({ en: 'IEEE COMNETSAT 2026 ACCEPTED', vi: 'IEEE COMNETSAT 2026 · ĐÃ CHẤP NHẬN' })}
-              </span>
-              <span style={{ color: '#93c5fd', font: '12px var(--mono)', letterSpacing: '0.05em' }}>
-                {t({ en: 'CO-FIRST AUTHOR · FINSTAR GRADUATION CAPSTONE', vi: 'ĐỒNG TÁC GIẢ CHÍNH · ĐỒ ÁN TỐT NGHIỆP FINSTAR' })}
-              </span>
-            </div>
-            <h3
-              style={{
-                margin: '0 0 10px',
-                font: '400 clamp(19px, 2.2vw, 25px) var(--serif)',
-                color: '#eff6ff',
-                lineHeight: 1.25
-              }}
-            >
-              FinSTAR-Data: An Auditable, Leakage-Resistant Multimodal Data Engineering Pipeline for Quantitative Finance in Emerging Markets
-            </h3>
-            <p style={{ margin: 0, color: '#bfdbfe', fontSize: '13px', lineHeight: 1.65, opacity: 0.9 }}>
-              {lang === 'en'
-                ? 'Co-first-author paper accepted at IEEE COMNETSAT 2026, written for our FinSTAR graduation capstone: the data pipeline behind FinSTAR’s stock forecasts and verified Vietnamese explanations. It covers 48 Vietnamese equities (2020–2026), reconciles 80,832 OHLCV rows with point-in-time prices, extracts 1,226 scanned quarterly filings with a 3-node VLM cluster, and turns 78,006 news articles into 28,321 train-ready samples.'
-                : 'Bài báo (đồng tác giả chính) được chấp nhận tại IEEE COMNETSAT 2026, phục vụ đồ án tốt nghiệp FinSTAR: pipeline dữ liệu đứng sau phần dự báo cổ phiếu và giải thích tiếng Việt có kiểm chứng của FinSTAR. Dữ liệu gồm 48 cổ phiếu Việt Nam (2020–2026), 80.832 dòng OHLCV đối soát kèm giá point-in-time, 1.226 báo cáo quý dạng scan trích xuất bằng cụm VLM 3 node, và 78.006 bài báo biến thành 28.321 mẫu sẵn sàng huấn luyện.'}
+      {/* THE TWO OTHER PAPERS */}
+      <section className="paper-grid" aria-label={t({ en: 'More accepted papers', vi: 'Các bài báo được chấp nhận khác' })}>
+        {PAPERS.map((paper) => (
+          <article key={paper.title} className="paper-card">
+            <p className="paper-meta">
+              <span className={`paper-badge${paper.green ? ' green' : ''}`}>{t(paper.badge)}</span>
+              {t(paper.role)}
             </p>
-          </div>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
-            <Link
-              to="/projects/finstar-data"
-              className="project-action-btn primary"
-              style={{ fontSize: '12px', padding: '9px 15px' }}
-            >
-              {lang === 'en' ? 'CASE STUDY →' : 'XEM CASE STUDY →'}
-            </Link>
-            <Link
-              to="/projects/stock-multitask-transformer"
-              className="project-action-btn secondary"
-              style={{ fontSize: '12px', padding: '9px 15px' }}
-            >
-              {lang === 'en' ? 'FINSTAR CAPSTONE →' : 'ĐỒ ÁN FINSTAR →'}
-            </Link>
-            <a
-              href="/comnetsat_2026_finstar_data.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="project-action-btn secondary"
-              style={{ fontSize: '12px', padding: '9px 15px' }}
-            >
-              PDF <span>↓</span>
-            </a>
-          </div>
-        </div>
-      </section>
-
-      {/* SECONDARY SCIENTIFIC HIGHLIGHT: ICITDA 2026 QUANT RESEARCH */}
-      <section
-        className="icitda-highlight-section"
-        style={{
-          maxWidth: '1000px',
-          margin: '24px auto 0',
-          padding: '0 24px'
-        }}
-        aria-label={t({ en: 'ICITDA 2026 quantitative finance research', vi: 'Nghiên cứu tài chính định lượng ICITDA 2026' })}
-      >
-        <div
-          style={{
-            background: 'linear-gradient(135deg, rgba(20, 32, 25, 0.85), rgba(14, 22, 18, 0.95))',
-            border: '1px solid rgba(74, 222, 128, 0.32)',
-            borderRadius: '14px',
-            padding: '28px 32px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '24px',
-            flexWrap: 'wrap',
-            position: 'relative',
-            overflow: 'hidden'
-          }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              width: '160px',
-              height: '160px',
-              background: 'radial-gradient(circle at 100% 0%, rgba(74, 222, 128, 0.14), transparent 70%)',
-              pointerEvents: 'none'
-            }}
-          />
-          <div style={{ flex: '1 1 520px', position: 'relative', zIndex: 1 }}>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  background: 'rgba(74, 222, 128, 0.16)',
-                  color: '#86efac',
-                  border: '1px solid rgba(74, 222, 128, 0.45)',
-                  padding: '3px 8px',
-                  borderRadius: '4px',
-                  font: '600 12px var(--mono)',
-                  letterSpacing: '0.06em'
-                }}
-              >
-                {t({ en: 'ICITDA 2026 ACCEPTED', vi: 'ICITDA 2026 · ĐÃ CHẤP NHẬN' })}
-              </span>
-              <span style={{ color: '#6ee7b7', font: '12px var(--mono)', letterSpacing: '0.05em' }}>
-                {t({ en: 'CO-AUTHOR · QUANTITATIVE ML & FINANCE (ARCHIVE MANUSCRIPT)', vi: 'ĐỒNG TÁC GIẢ · ML ĐỊNH LƯỢNG & TÀI CHÍNH (BẢN LƯU TRỮ)' })}
-              </span>
+            <h3>{paper.title}</h3>
+            <Stats stats={paper.stats} />
+            <p>{t(paper.text)}</p>
+            <div className="project-actions">
+              {paper.links.map((link) =>
+                link.file ? (
+                  <a key={link.to} href={link.to} target="_blank" rel="noopener noreferrer" className="project-action-btn secondary">
+                    {t(link.label)}
+                  </a>
+                ) : (
+                  <Link key={link.to} to={link.to} className={`project-action-btn ${link.primary ? 'primary' : 'secondary'}`}>
+                    {t(link.label)}
+                  </Link>
+                )
+              )}
             </div>
-            <h3
-              style={{
-                margin: '0 0 10px',
-                font: '400 clamp(19px, 2.2vw, 25px) var(--serif)',
-                color: '#f0fdf4',
-                lineHeight: 1.25
-              }}
-            >
-              Probabilistic Modeling of Stock Breakout Success in the Vietnamese Equity Market
-            </h3>
-            <p style={{ margin: 0, color: '#a7f3d0', fontSize: '13px', lineHeight: 1.65, opacity: 0.9 }}>
-              {lang === 'en'
-                ? 'Co-authored research paper accepted at ICITDA 2026. Modeling consolidation breakouts with LightGBM and Minervini SEPA / VCP features on 255 liquid equities (HOSE/HNX, 2010–2026) under strict causal constraints. Achieved Precision@10 = 90.0% and 72.5% win rate at P > 0.8 on out-of-sample test data.'
-                : 'Bài báo khoa học (đồng tác giả) được chấp nhận tại ICITDA 2026. Ứng dụng LightGBM kết hợp bộ đặc trưng SEPA / VCP nén biến động trên 255 cổ phiếu vốn hóa lớn VNINDEX (2010–2026), đạt Precision@10 = 90.0% và Win Rate 72.5% tại ngưỡng xác suất P > 0.8 trên tập out-of-sample.'}
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
-            <Link
-              to="/projects/probabilistic-stock-breakout-vietnam"
-              className="project-action-btn primary"
-              style={{ fontSize: '12px', padding: '9px 15px' }}
-            >
-              {lang === 'en' ? 'CASE STUDY →' : 'XEM CASE STUDY →'}
-            </Link>
-            <Link
-              to="/blog/probabilistic-stock-breakout-vietnam"
-              className="project-action-btn secondary"
-              style={{ fontSize: '12px', padding: '9px 15px' }}
-            >
-              {lang === 'en' ? 'READ NOTE →' : 'ĐỌC BÀI VIẾT →'}
-            </Link>
-            <a
-              href="/icitda_2026_stock_breakout.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="project-action-btn secondary"
-              style={{ fontSize: '12px', padding: '9px 15px' }}
-            >
-              PDF <span>↓</span>
-            </a>
-          </div>
-        </div>
+          </article>
+        ))}
       </section>
 
       {/* FEATURED PROJECTS */}
-      <section className="home-projects" aria-labelledby="home-projects-title">
-        <div className="home-projects-head">
-          <h2 id="home-projects-title">{t({ en: 'Selected projects', vi: 'Dự án nổi bật' })}</h2>
-          <Link to="/projects">{t({ en: 'ALL PROJECTS →', vi: 'TẤT CẢ DỰ ÁN →' })}</Link>
-        </div>
+      <ChapterHead chapter="built" note={<Link to="/projects">{t({ en: 'ALL PROJECTS →', vi: 'TẤT CẢ DỰ ÁN →' })}</Link>}>
+        {t({ en: 'Things made with ', vi: 'Những sản phẩm làm bằng ' })}
+        <em>{t({ en: 'intention.', vi: 'cả tâm huyết.' })}</em>
+      </ChapterHead>
+      <section className="home-projects" aria-label={t({ en: 'Selected projects', vi: 'Dự án nổi bật' })}>
         <div className="home-projects-grid">
           {FEATURED_PROJECTS.map((p) => (
-            <Link key={p.slug} to={`/projects/${p.slug}`} className="project-card">
+            <MorphLink key={p.slug} to={`/projects/${p.slug}`} className="project-card">
               <div className="project-image">
                 <img src={p.image} alt="" loading="lazy" decoding="async" />
               </div>
               <h3>{t(p.name)}</h3>
               <p>{t(p.type)}</p>
-            </Link>
+            </MorphLink>
           ))}
         </div>
       </section>
@@ -585,6 +552,11 @@ export const HomePage: React.FC = () => {
         topicsCount={allTags.length}
         lang={lang}
       />
+
+      <ChapterHead chapter="notes">
+        {t({ en: 'What I ', vi: 'Những điều ' })}
+        <em>{t({ en: 'learned.', vi: 'học được.' })}</em>
+      </ChapterHead>
 
       {/* ARTICLES SHELF */}
       <section id="blog" className="articles reading-index">
@@ -756,8 +728,70 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
+      {/* ABOUT */}
+      <section id="about" className="about" data-time={CHAPTERS.about.time}>
+        <span>
+          {CHAPTERS.about.n} / {t(CHAPTERS.about.label)}
+          <time>{CHAPTERS.about.time}</time>
+        </span>
+        <div>
+          <h2>
+            {lang === 'en' ? (
+              <>
+                A quiet corner for <em>AI engineering, research notes, systems</em> and the ideas I build with intention.
+              </>
+            ) : (
+              <>
+                Một góc nhỏ dành cho <em>kỹ thuật AI, ghi chép nghiên cứu, hệ thống</em> và những ý tưởng tôi dồn tâm huyết xây dựng.
+              </>
+            )}
+          </h2>
+          <p className="about-note">
+            {lang === 'en' ? (
+              <>
+                Away from the terminal, I’m an avid anime fan and gamer, and I hit the gym regularly to stay disciplined —
+                an honest way to “touch grass” after long stretches in front of the screen. This site is where I archive
+                prototypes, research notes and things I’ve learned.
+              </>
+            ) : (
+              <>
+                Rời khỏi màn hình máy tính, tôi thích xem anime, chơi game và duy trì tập gym đều đặn để rèn tính kỷ luật —
+                một cách “chạm cỏ” sau những giờ dài làm việc với code và dữ liệu. Đây là nơi tôi lưu trữ các thử nghiệm,
+                ghi chép nghiên cứu và những điều mình học được.
+              </>
+            )}
+          </p>
+          <dl className="about-favourites">
+            <div>
+              <dt>{t({ en: 'MUSIC I LOVE', vi: 'NHẠC TÔI THÍCH' })}</dt>
+              <dd>{t({ en: 'Classical piano', vi: 'Piano cổ điển' })}</dd>
+              <dd>{t({ en: 'Studio Ghibli soundtracks', vi: 'Nhạc phim Ghibli' })}</dd>
+              <dd>RADWIMPS</dd>
+            </div>
+            <div>
+              <dt>{t({ en: 'ANIME I’M A DIE-HARD FAN OF', vi: 'ANIME TÔI LÀ FAN CỨNG' })}</dt>
+              <dd>Steins;Gate</dd>
+              <dd>Sword Art Online</dd>
+              <dd>Attack on Titan</dd>
+            </div>
+          </dl>
+          <p>
+            <Link to="/education">{t({ en: 'ACADEMIC RECORD ↗', vi: 'HỒ SƠ HỌC TẬP ↗' })}</Link>
+            <Link to="/skills">{t({ en: 'TECH STACK ↗', vi: 'CÔNG NGHỆ ↗' })}</Link>
+            <Link to="/contact">{t({ en: 'LET’S CONNECT ↗', vi: 'KẾT NỐI ↗' })}</Link>
+          </p>
+        </div>
+      </section>
       {/* CAMPFIRE RESEARCH & COLLABORATION SPOTLIGHT */}
-      <section className="partner-intro" aria-label={t({ en: 'Collaboration and research partnerships', vi: 'Hợp tác và nghiên cứu' })}>
+      <section className="story-dawn" data-time={CHAPTERS.hello.time}>
+        <img className="story-dawn-image" src="/images/hero-home.webp" alt="" loading="lazy" decoding="async" />
+        <HeroMotion scene="home-morning" />
+        <div className="story-dawn-copy">
+          <p className="chapter-stamp">
+            {CHAPTERS.hello.n} / {t(CHAPTERS.hello.label)}
+            <time>{CHAPTERS.hello.time}</time>
+          </p>
+      <div className="partner-intro" aria-label={t({ en: 'Collaboration and research partnerships', vi: 'Hợp tác và nghiên cứu' })}>
         <div className="partner-intro-aside">
           <span>{lang === 'en' ? 'OPEN TO SELECT COLLABORATIONS' : 'MỞ RỘNG HỢP TÁC & NGHIÊN CỨU'}</span>
           <div className="fire-gif-frame">
@@ -811,59 +845,11 @@ export const HomePage: React.FC = () => {
             </a>
           </div>
         </div>
-      </section>
-
-      {/* ABOUT */}
-      <section id="about" className="about">
-        <span>{t({ en: 'ABOUT / 01', vi: 'GIỚI THIỆU / 01' })}</span>
-        <div>
-          <h2>
-            {lang === 'en' ? (
-              <>
-                A quiet corner for <em>AI engineering, research notes, systems</em> and the ideas I build with intention.
-              </>
-            ) : (
-              <>
-                Một góc nhỏ dành cho <em>kỹ thuật AI, ghi chép nghiên cứu, hệ thống</em> và những ý tưởng tôi dồn tâm huyết xây dựng.
-              </>
-            )}
-          </h2>
-          <p className="about-note">
-            {lang === 'en' ? (
-              <>
-                Away from the terminal, I’m an avid anime fan and gamer, and I hit the gym regularly to stay disciplined —
-                an honest way to “touch grass” after long stretches in front of the screen. This site is where I archive
-                prototypes, research notes and things I’ve learned.
-              </>
-            ) : (
-              <>
-                Rời khỏi màn hình máy tính, tôi thích xem anime, chơi game và duy trì tập gym đều đặn để rèn tính kỷ luật —
-                một cách “chạm cỏ” sau những giờ dài làm việc với code và dữ liệu. Đây là nơi tôi lưu trữ các thử nghiệm,
-                ghi chép nghiên cứu và những điều mình học được.
-              </>
-            )}
-          </p>
-          <dl className="about-favourites">
-            <div>
-              <dt>{t({ en: 'MUSIC I LOVE', vi: 'NHẠC TÔI THÍCH' })}</dt>
-              <dd>{t({ en: 'Classical piano', vi: 'Piano cổ điển' })}</dd>
-              <dd>{t({ en: 'Studio Ghibli soundtracks', vi: 'Nhạc phim Ghibli' })}</dd>
-              <dd>RADWIMPS</dd>
-            </div>
-            <div>
-              <dt>{t({ en: 'ANIME I’M A DIE-HARD FAN OF', vi: 'ANIME TÔI LÀ FAN CỨNG' })}</dt>
-              <dd>Steins;Gate</dd>
-              <dd>Sword Art Online</dd>
-              <dd>Attack on Titan</dd>
-            </div>
-          </dl>
-          <p>
-            <Link to="/education">{t({ en: 'ACADEMIC RECORD ↗', vi: 'HỒ SƠ HỌC TẬP ↗' })}</Link>
-            <Link to="/skills">{t({ en: 'TECH STACK ↗', vi: 'CÔNG NGHỆ ↗' })}</Link>
-            <Link to="/contact">{t({ en: 'LET’S CONNECT ↗', vi: 'KẾT NỐI ↗' })}</Link>
-          </p>
+      </div>
         </div>
       </section>
+
+      </div>
     </main>
   );
 };
