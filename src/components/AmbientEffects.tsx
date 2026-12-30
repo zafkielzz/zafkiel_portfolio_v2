@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLang } from '../i18n';
 
 export const AmbientEffects: React.FC = () => {
   const { t } = useLang();
   const [showBackToTop, setShowBackToTop] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
   const location = useLocation();
 
   // Initialize atmosphere attribute across all pages
@@ -37,7 +38,8 @@ export const AmbientEffects: React.FC = () => {
     const onScroll = () => {
       const scrollable = document.documentElement.scrollHeight - window.innerHeight;
       const progress = scrollable > 0 ? window.scrollY / scrollable : 0;
-      document.documentElement.style.setProperty('--scroll-progress', String(progress));
+      // on the bar only: on <html> every scroll event restyles the whole page, which stutters on phones
+      bar.current?.style.setProperty('--scroll-progress', String(progress));
       setShowBackToTop(window.scrollY > 560);
     };
 
@@ -111,7 +113,7 @@ export const AmbientEffects: React.FC = () => {
   return (
     <>
       <div className="ambient-cursor" aria-hidden="true" />
-      <div className="page-progress" aria-hidden="true" />
+      <div ref={bar} className="page-progress" aria-hidden="true" />
       <button
         type="button"
         className={`back-to-top ${showBackToTop ? 'visible' : ''}`}

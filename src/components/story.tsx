@@ -177,9 +177,10 @@ export const MorphLink: React.FC<LinkProps> = ({ onClick, ...props }) => {
         onClick?.(e);
         if (!document.startViewTransition || reduced.matches || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
-        // a project card's picture, or the pinned diagram when it shows this paper
+        // the picture in the card itself, or the pinned diagram when it shows this paper
         const card = e.currentTarget.closest('.project-card, .paper-card.on');
-        (card?.closest('.research') ?? card)?.querySelector<HTMLElement>('.project-image, .research-art')?.style.setProperty('view-transition-name', 'case-art');
+        const art = card?.querySelector<HTMLElement>('.project-image, .research-art') ?? card?.closest('.research')?.querySelector<HTMLElement>('.research-art');
+        art?.style.setProperty('view-transition-name', 'case-art');
         document.startViewTransition(() => flushSync(() => navigate(props.to)));
       }}
     />

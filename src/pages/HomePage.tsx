@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { POSTS, PROJECTS, SITE_METADATA } from '../data/siteData';
 import { DawnSky, HeroMotion } from '../components/HeroMotion';
@@ -124,10 +124,21 @@ const Stats: React.FC<{ stats: Stat[] }> = ({ stats }) => {
   );
 };
 
-/** The three papers scroll by on the right; the diagram of the one in the middle of the screen stays pinned on the left. */
+// Same width as the "Narrow screens" block in v2.css
+const narrow = window.matchMedia('(max-width: 899px)');
+const onNarrow = (listener: () => void) => {
+  narrow.addEventListener('change', listener);
+  return () => narrow.removeEventListener('change', listener);
+};
+
+/**
+ * The three papers scroll by on the right; the diagram of the one in the middle of the screen stays pinned on the left.
+ * Narrow screens pin nothing: each paper carries its own diagram.
+ */
 const Research: React.FC = () => {
   const { t } = useLang();
   const [active, setActive] = useState(0);
+  const isNarrow = useSyncExternalStore(onNarrow, () => narrow.matches);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const seen = new IntersectionObserver(
@@ -137,25 +148,30 @@ const Research: React.FC = () => {
     list.current?.querySelectorAll('article').forEach((el) => seen.observe(el));
     return () => seen.disconnect();
   }, []);
-  const flow = FLOWS[PAPERS[active].slug];
+  const art = (slug: string) => (
+    <div className="research-art">
+      <FlowParticles key={slug} flow={FLOWS[slug]} timed />
+      <MotionToggle />
+    </div>
+  );
 
   return (
     <section className="research" aria-label={t({ en: 'Accepted papers', vi: 'Các bài báo được chấp nhận' })}>
-      <figure className="case-flow research-stage">
-        <div className="research-art">
-          <FlowParticles key={PAPERS[active].slug} flow={flow} timed />
-          <MotionToggle />
-        </div>
-        <figcaption>
-          <b>
-            {t({ en: 'HOW IT WORKS', vi: 'CÁCH HOẠT ĐỘNG' })} · {active + 1} / {PAPERS.length}
-          </b>
-          {t(flow.caption)}
-        </figcaption>
-      </figure>
+      {!isNarrow && (
+        <figure className="case-flow research-stage">
+          {art(PAPERS[active].slug)}
+          <figcaption>
+            <b>
+              {t({ en: 'HOW IT WORKS', vi: 'CÁCH HOẠT ĐỘNG' })} · {active + 1} / {PAPERS.length}
+            </b>
+            {t(FLOWS[PAPERS[active].slug].caption)}
+          </figcaption>
+        </figure>
+      )}
       <div className="research-papers" ref={list}>
         {PAPERS.map((paper, i) => (
           <article key={paper.slug} data-paper={i} className={`paper-card${i === active ? ' on' : ''}`}>
+            {isNarrow && art(paper.slug)}
             <p className="paper-meta">
               <span className={`paper-badge${paper.green ? ' green' : ''}`}>{t(paper.badge)}</span>
               {t(paper.role)}

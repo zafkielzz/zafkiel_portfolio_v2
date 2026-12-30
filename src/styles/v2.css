@@ -574,20 +574,19 @@ html.reveal-ready .chapter-head:not(.is-revealed) {
   }
 }
 
-/* Narrow screens: the diagram is a pinned band on top and the papers pass under it */
+/* Narrow screens: nothing is pinned, each paper has its own diagram above its text */
 @media (max-width: 899px) {
   .research {
     display: block;
   }
-  .research-stage {
-    top: 84px;
-    z-index: 2;
-  }
   .research-art {
     height: 230px;
+    border-radius: 14px;
+    overflow: hidden;
   }
-  .research-stage figcaption {
-    display: none;
+  .research-art .motion-toggle {
+    right: 10px;
+    bottom: 8px;
   }
   .research-papers .paper-card,
   .research-papers .paper-card:first-child,

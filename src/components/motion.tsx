@@ -6,6 +6,9 @@ const KEY = 'motion-paused';
 const listeners = new Set<() => void>();
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+// Touch screens draw at about 30 pictures a second: a phone needs the rest of the time to scroll
+const GAP = window.matchMedia('(pointer: coarse)').matches ? 30 : 0;
+
 const isPaused = () => localStorage.getItem(KEY) === '1';
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
@@ -63,10 +66,11 @@ export const useCanvasLoop = (ref: RefObject<HTMLCanvasElement>, setup: (canvas:
     let frame = 0;
     let last = 0;
     const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      if (now - last < GAP) return;
       const step = Math.min((now - last) / 1000, 0.05);
       last = now;
       draw?.((clock.current += step), step, false);
-      frame = requestAnimationFrame(tick);
     };
 
     const onScreen = new IntersectionObserver(([entry]) => {
